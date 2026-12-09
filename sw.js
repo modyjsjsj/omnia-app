@@ -1,5 +1,5 @@
 /* أمنية — offline shell */
-var CACHE = 'omnia-v3-3';
+var CACHE = 'omnia-v3-4';
 var FILES = [
   './',
   './index.html',

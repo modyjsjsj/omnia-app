@@ -2221,11 +2221,20 @@ window.OMUI = (function () {
     return h;
   }
 
+  /* Asset paths are resolved against the document, not the stylesheet: the
+     wallpaper goes through a CSS custom property read inside styles.css, so a
+     relative url() resolves to assets/assets/... and 404s. */
+  function absURL(p) {
+    if (!p) return p;
+    if (/^(data:|blob:|https?:|file:)/i.test(p)) return p;
+    try { return new URL(p, document.baseURI).href; } catch (e) { return p; }
+  }
+
   function wallURL() {
     if (S.state.ui.wall === 'custom' && S.state.ui.wallSrc) return S.state.ui.wallSrc;
-    if (window.__OMNIA_WALL_URL) return window.__OMNIA_WALL_URL;
+    if (window.__OMNIA_WALL_URL) return absURL(window.__OMNIA_WALL_URL);
     var base = (window.__OMNIA_ASSETS || './assets/');
-    return base + 'wall-default.jpg';
+    return absURL(base + 'wall-default.jpg');
   }
 
   /* ---------------- sheets ---------------- */
@@ -2324,6 +2333,10 @@ window.OMUI = (function () {
     }
     app.classList.add('om-app--wall');
     var url = ui.wall === 'custom' && ui.wallSrc ? ui.wallSrc : (window.__OMNIA_WALL_URL || ((window.__OMNIA_ASSETS || './assets/') + 'wall-default.webp'));
+    /* absolute, because this value is used inside styles.css */
+    if (url && !/^(data:|blob:|https?:|file:)/i.test(url)) {
+      try { url = new URL(url, document.baseURI).href; } catch (e) {}
+    }
     app.style.setProperty('--wall-img', 'url("' + url + '")');
   }
 
