@@ -1,703 +1,9 @@
-/* أمنية — chapter data (English, as in the book) */
+/* أمنية — no study content ships with the app.
+   كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
- "book": [
-  {
-   "n": 1,
-   "t": "What body temperature is",
-   "lines": [
-    "Body temperature is the balance between the heat produced by the body and the heat lost from it.",
-    "Heat is produced by metabolism and lost through the skin and the lungs.",
-    "The balance is controlled by the hypothalamus, which works as the body's thermostat.",
-    "When production goes up or loss goes down, the temperature rises.",
-    "The reading you take is only useful when it is compared with a baseline."
-   ]
-  },
-  {
-   "n": 2,
-   "t": "Core and surface temperature",
-   "lines": [
-    "Core temperature is the temperature of the deep tissues: the brain, the heart and the abdominal organs.",
-    "It stays relatively constant at about 37 C, whatever the room is like.",
-    "Surface temperature is the temperature of the skin, and it changes with the environment.",
-    "Core temperature is the one the nurse measures, reports and acts on."
-   ]
-  },
-  {
-   "n": 3,
-   "t": "Why we measure temperature",
-   "lines": [
-    "To get a baseline on admission, before anything changes the patient's condition.",
-    "To follow the change over time and catch a fever early.",
-    "To judge how the patient is responding to treatment, such as an antipyretic.",
-    "Because temperature is one of the vital signs and is recorded with them."
-   ]
-  },
-  {
-   "n": 4,
-   "t": "The normal range",
-   "lines": [
-    "The normal oral temperature for an adult is 36.5 to 37.5 C (97.6 to 99.6 F).",
-    "A rectal reading is about 0.5 C higher and an axillary reading about 0.5 C lower.",
-    "Temperature is lowest in the early morning and highest in the late afternoon.",
-    "Age, exercise, hormones, food and the environment all shift the reading."
-   ]
-  },
-  {
-   "n": 5,
-   "t": "Fever and its levels",
-   "lines": [
-    "Pyrexia (fever) is an oral reading above 37.5 C, up to 41 C.",
-    "Hyperpyrexia is 41 C and above.",
-    "Hypothermia is below 35 C.",
-    "A fever is reported with its level, the site used and the time it was taken."
-   ]
-  },
-  {
-   "n": 6,
-   "t": "Celsius and Fahrenheit",
-   "lines": [
-    "F = C x 9 / 5 + 32",
-    "Example: 38.5 C x 9 = 346.5, divided by 5 = 69.3, plus 32 = 101.3 F.",
-    "C = (F - 32) x 5 / 9",
-    "Record the unit you used. The chart may accept only one unit."
-   ]
-  },
-  {
-   "n": 7,
-   "t": "Heat production",
-   "lines": [
-    "Most body heat comes from metabolism, the breakdown of food in the cells.",
-    "Muscle work and shivering increase heat production.",
-    "The liver and the muscles are the main heat-producing organs.",
-    "Hormones such as thyroxine raise the metabolic rate and the heat produced."
-   ]
-  },
-  {
-   "n": 8,
-   "t": "Radiation",
-   "lines": [
-    "Heat is lost as infrared rays to a cooler surrounding.",
-    "No contact is needed between the body and the object.",
-    "It is the main route of heat loss at rest, about 60 per cent.",
-    "A patient loses heat by radiation to the cool walls of the room."
-   ]
-  },
-  {
-   "n": 9,
-   "t": "Conduction",
-   "lines": [
-    "Heat moves by direct contact from the skin to a cooler object.",
-    "A cool cloth on the forehead loses heat by conduction.",
-    "An ice pack, a cold bath or a cold mattress works the same way.",
-    "Thin patients and babies lose heat by conduction faster."
-   ]
-  },
-  {
-   "n": 10,
-   "t": "Convection",
-   "lines": [
-    "Moving air carries heat away from the area around the body.",
-    "A fan or an open window increases convection.",
-    "The layer of warm air next to the skin is replaced by cooler air.",
-    "Convection works together with radiation."
-   ]
-  },
-  {
-   "n": 11,
-   "t": "Evaporation",
-   "lines": [
-    "Sweat changes from liquid to vapour and takes heat with it.",
-    "It is the only route that keeps working in a hot environment.",
-    "About 25 per cent of heat loss happens this way.",
-    "High humidity slows evaporation, so the sweat drips instead of cooling the body."
-   ]
-  },
-  {
-   "n": 12,
-   "t": "Types of thermometer",
-   "lines": [
-    "Glass thermometer: slow, but accurate and cheap.",
-    "Electronic (digital) thermometer: fast and easy to read.",
-    "Tympanic (ear) thermometer: reads core temperature in about 2 seconds.",
-    "Temporal artery thermometer: scans the forehead and is noninvasive.",
-    "Disposable and chemical dot thermometers are used for single use."
-   ]
-  },
-  {
-   "n": 13,
-   "t": "The electronic thermometer",
-   "lines": [
-    "It reads in 10 seconds or less and shows the number on a screen.",
-    "The blue probe is for oral and axillary sites; the red probe is for rectal use.",
-    "A new probe cover is used for each patient.",
-    "It beeps when the reading is stable.",
-    "Clean the probe with alcohol, then replace the thermometer in its case."
-   ]
-  },
-  {
-   "n": 14,
-   "t": "The glass thermometer",
-   "lines": [
-    "A slender, long bulb is for oral use.",
-    "A short, rounded bulb is for rectal use.",
-    "Read it at eye level, with the mercury line in front of you.",
-    "Shake it down below 35 C before use.",
-    "Hold it in place for the full time: 3 minutes oral, 2 to 3 minutes rectal."
-   ]
-  },
-  {
-   "n": 15,
-   "t": "Care of the glass thermometer",
-   "lines": [
-    "Wash it in cool water, never hot water: heat expands the mercury and can break the glass.",
-    "Clean it with an alcohol wipe, then rinse with cool water.",
-    "Dry it and return it to its case.",
-    "Check for cracks before and after use.",
-    "If it breaks, do not touch the mercury with bare hands."
-   ]
-  },
-  {
-   "n": 16,
-   "t": "The oral site",
-   "lines": [
-    "Place the bulb under the tongue, to one side of the frenulum.",
-    "Ask the patient to keep the mouth closed and not to talk.",
-    "Leave it 3 minutes with a glass thermometer, or until the electronic one beeps.",
-    "The patient waits 15 minutes after hot or cold food, drink, gum or smoking.",
-    "Record the site with the reading."
-   ]
-  },
-  {
-   "n": 17,
-   "t": "The oral site: when not to use it",
-   "lines": [
-    "Children under 5 years, and confused or unconscious patients.",
-    "Patients with a nasogastric (NG) tube, or after mouth or throat surgery.",
-    "Patients who cannot close the mouth, and mouth breathers.",
-    "Patients with a cough, vomiting or convulsions.",
-    "Choose another site and say why in the record."
-   ]
-  },
-  {
-   "n": 18,
-   "t": "The axillary site",
-   "lines": [
-    "Place the bulb in the centre of the axilla and keep the arm against the chest.",
-    "Leave it 5 to 10 minutes with a glass thermometer.",
-    "The reading is about 0.5 C lower, so add 0.5 C.",
-    "It is safe, easy and needs no lubricant.",
-    "Avoid it after breast or axillary surgery on that side."
-   ]
-  },
-  {
-   "n": 19,
-   "t": "The rectal site",
-   "lines": [
-    "It is the most accurate site for core temperature.",
-    "Lubricate the thermometer and insert about 3.5 cm in an adult.",
-    "Hold it in place for 2 to 3 minutes.",
-    "Subtract 0.5 C from the reading.",
-    "Avoid it after rectal or perineal surgery, with diarrhoea, or after a recent myocardial infarction."
-   ]
-  },
-  {
-   "n": 20,
-   "t": "The tympanic site",
-   "lines": [
-    "For an adult, pull the pinna up and back; for a child, pull it down and back.",
-    "The reading takes about 2 seconds.",
-    "It reflects core temperature, close to the hypothalamus.",
-    "Avoid it with ear discharge, ear surgery or ear pain.",
-    "Use a new probe cover every time."
-   ]
-  },
-  {
-   "n": 21,
-   "t": "The temporal artery site",
-   "lines": [
-    "The thermometer is stroked across the forehead and behind the ear.",
-    "It is noninvasive, painless and very fast.",
-    "It needs its own electronic device.",
-    "Do not use it on a sweaty forehead or under a head dressing.",
-    "It is useful for children and for sleeping patients."
-   ]
-  },
-  {
-   "n": 22,
-   "t": "Before measuring",
-   "lines": [
-    "Wash your hands and wear gloves.",
-    "Clean the thermometer with an alcohol wipe.",
-    "Rinse it with cool water and dry it.",
-    "Check that it is not cracked and reads below 35 C.",
-    "Explain the procedure to the patient first."
-   ]
-  },
-  {
-   "n": 23,
-   "t": "After measuring and recording",
-   "lines": [
-    "Clean the thermometer, rinse it with cool water, dry it and return it to its case.",
-    "Record the site used and the reading.",
-    "Record the time, and any treatment given for a fever.",
-    "Report a reading above 38 C or below 35 C.",
-    "The site matters, because every site has its own correction."
-   ]
-  },
-  {
-   "n": 24,
-   "t": "Chapter summary",
-   "lines": [
-    "Temperature is a balance between heat production and heat loss.",
-    "Normal oral range: 36.5 to 37.5 C (97.6 to 99.6 F).",
-    "Four routes of heat loss: radiation, conduction, convection and evaporation.",
-    "Five sites: oral, axillary, rectal, tympanic and temporal.",
-    "Record the site and the reading every time."
-   ]
-  }
- ],
- "quiz": [
-  {
-   "id": "q1",
-   "page": 1,
-   "prompt": "Body temperature is the balance between:",
-   "options": [
-    "Oxygen taken in and carbon dioxide breathed out",
-    "Blood pressure and pulse rate",
-    "Heat produced by the body and heat lost from it",
-    "Fluid taken in and urine passed"
-   ],
-   "correct": 2,
-   "why": "Body temperature reflects the balance between the heat the body produces and the heat it loses."
-  },
-  {
-   "id": "q2",
-   "page": 2,
-   "prompt": "Which statement about core temperature is correct?",
-   "options": [
-    "It is the temperature of the skin, so it changes with the room",
-    "It is the temperature of the deep tissues and it stays relatively constant",
-    "It changes with the weather more than surface temperature does",
-    "It is always exactly the same as surface temperature"
-   ],
-   "correct": 1,
-   "why": "Core temperature is the temperature of the deep tissues and it stays relatively constant. Surface temperature is the skin, and it rises and falls with the environment."
-  },
-  {
-   "id": "q3",
-   "page": 3,
-   "prompt": "Why does the nurse take a temperature on admission and then at regular intervals?",
-   "options": [
-    "To decide what the patient should eat",
-    "To measure how much urine the patient passes",
-    "To check whether the patient can hear",
-    "To get a baseline and to follow changes over time"
-   ],
-   "correct": 3,
-   "why": "Measuring temperature gives a baseline, shows changes over time, and shows how the patient is responding to treatment."
-  },
-  {
-   "id": "q4",
-   "page": 4,
-   "prompt": "The normal oral temperature range for an adult is:",
-   "options": [
-    "34.0 to 35.0 C",
-    "35.0 to 36.0 C",
-    "36.5 to 37.5 C (97.6 to 99.6 F)",
-    "37.6 to 38.5 C"
-   ],
-   "correct": 2,
-   "why": "The normal oral range is 36.5 to 37.5 C, which is 97.6 to 99.6 F."
-  },
-  {
-   "id": "q5",
-   "page": 5,
-   "prompt": "Which of these oral readings is hyperpyrexia?",
-   "options": [
-    "37.9 C",
-    "38.6 C",
-    "39.5 C",
-    "41.4 C"
-   ],
-   "correct": 3,
-   "why": "Above the normal range and up to 41 C is pyrexia (fever). From 41 C and above is hyperpyrexia. Below 35 C is hypothermia."
-  },
-  {
-   "id": "q6",
-   "page": 7,
-   "prompt": "Most of the body heat is produced by:",
-   "options": [
-    "Sweating",
-    "Radiation from the skin",
-    "The breakdown of food in the cells (metabolism)",
-    "Air moving over the skin"
-   ],
-   "correct": 2,
-   "why": "Heat is produced mainly by metabolism, the breakdown of food in the cells. Muscle work and shivering add more heat."
-  },
-  {
-   "id": "q7",
-   "page": 8,
-   "prompt": "Heat lost from the body as infrared rays to a cooler surrounding is called:",
-   "options": [
-    "Conduction",
-    "Convection",
-    "Evaporation",
-    "Radiation"
-   ],
-   "correct": 3,
-   "why": "Radiation is heat lost as infrared rays to a cooler environment. Convection is heat carried away by moving air."
-  },
-  {
-   "id": "q8",
-   "page": 9,
-   "prompt": "The nurse places a cool cloth on the patient’s forehead and heat moves from the skin into the cloth. Which route of heat loss is this?",
-   "options": [
-    "Radiation",
-    "Conduction",
-    "Convection",
-    "Evaporation"
-   ],
-   "correct": 1,
-   "why": "Conduction is heat transfer through direct contact between the skin and a cooler object."
-  },
-  {
-   "id": "q9",
-   "page": 11,
-   "prompt": "A sweating patient loses most of his heat through:",
-   "options": [
-    "Evaporation",
-    "Radiation",
-    "Conduction",
-    "Convection"
-   ],
-   "correct": 0,
-   "why": "Evaporation is heat lost when water in sweat turns into vapour. It keeps working even when the air is as warm as the skin."
-  },
-  {
-   "id": "q10",
-   "page": 6,
-   "prompt": "Convert 38.5 C to Fahrenheit (F = C × 9/5 + 32).",
-   "options": [
-    "99.5 F",
-    "100.1 F",
-    "101.3 F",
-    "103.1 F"
-   ],
-   "correct": 2,
-   "why": "38.5 × 9/5 = 69.3, and 69.3 + 32 = 101.3 F."
-  },
-  {
-   "id": "q11",
-   "page": 13,
-   "prompt": "Which statement about the electronic (digital) thermometer is correct?",
-   "options": [
-    "It takes 3 minutes and must be shaken down before use",
-    "It reads only in Fahrenheit",
-    "It must stay in place for 5 minutes under the arm",
-    "It reads in 10 seconds or less, and the blue probe is for oral use while the red is for rectal"
-   ],
-   "correct": 3,
-   "why": "Electronic thermometers are fast, 10 seconds or less, and accurate. The blue probe is for oral use and the red probe for rectal use."
-  },
-  {
-   "id": "q12",
-   "page": 14,
-   "prompt": "A glass thermometer with a slender, long bulb is designed for which site?",
-   "options": [
-    "Rectal",
-    "Oral",
-    "Axillary",
-    "Tympanic"
-   ],
-   "correct": 1,
-   "why": "The slender, long bulb is for oral use. The short, rounded bulb is for rectal use."
-  },
-  {
-   "id": "q13",
-   "page": 15,
-   "prompt": "Why is a glass thermometer washed in cool water and not hot water?",
-   "options": [
-    "Hot water expands the mercury and can break the thermometer",
-    "Hot water makes the mercury stick to the glass",
-    "Cool water disinfects better than hot water",
-    "Hot water makes the reading come out too low"
-   ],
-   "correct": 0,
-   "why": "Heat expands the mercury, so hot water can break the thermometer. Shake it down below 35 C before use and read it at eye level."
-  },
-  {
-   "id": "q14",
-   "page": 16,
-   "prompt": "How long should a patient wait after hot or cold food, drink, gum or smoking before an oral temperature?",
-   "options": [
-    "No wait is needed",
-    "5 minutes",
-    "15 minutes",
-    "30 minutes"
-   ],
-   "correct": 2,
-   "why": "Wait 15 minutes, because hot or cold in the mouth changes the reading."
-  },
-  {
-   "id": "q15",
-   "page": 17,
-   "prompt": "Which patient should not have an oral temperature taken?",
-   "options": [
-    "A patient who had a bath an hour ago",
-    "A patient taking antibiotics",
-    "A patient with a mild headache",
-    "A patient with a nasogastric (NG) tube"
-   ],
-   "correct": 3,
-   "why": "Oral is avoided in children under 5, unconscious or confused patients, mouth inflammation or surgery, mouth breathers, persistent cough, seizure disorders, hemiplegia, an NG tube, and very old or weak patients."
-  },
-  {
-   "id": "q16",
-   "page": 18,
-   "prompt": "An axillary reading should be:",
-   "options": [
-    "0.5 C subtracted from the reading",
-    "0.5 C added to the reading",
-    "taken exactly as it is",
-    "doubled"
-   ],
-   "correct": 1,
-   "why": "The axilla reads lower, so 0.5 C is added. It is safe and noninvasive but slow, 5 to 10 minutes, and it is avoided after axillary surgery or with skin disease."
-  },
-  {
-   "id": "q17",
-   "page": 19,
-   "prompt": "Which patient should not have a rectal temperature taken?",
-   "options": [
-    "A patient with a fractured wrist",
-    "A patient with mild dehydration",
-    "A patient who had a myocardial infarction a week ago",
-    "A patient with a rash on the arm"
-   ],
-   "correct": 2,
-   "why": "The rectum is the most reliable site, but it is avoided with rectal or perineal surgery, rectal disease or diarrhoea, fecal impaction, and cardiac disease or a recent MI. Insert about 3.5 cm for 2 to 3 minutes and subtract 0.5 C."
-  },
-  {
-   "id": "q18",
-   "page": 20,
-   "prompt": "For an adult, the pinna is pulled in which direction for a tympanic temperature?",
-   "options": [
-    "Up and back",
-    "Down and back",
-    "Straight out",
-    "Forward and down"
-   ],
-   "correct": 0,
-   "why": "For an adult pull the pinna up and back; for a child pull it down and back. The tympanic reading takes about 2 seconds and reflects core temperature."
-  },
-  {
-   "id": "q19",
-   "page": 21,
-   "prompt": "Which statement about the temporal artery thermometer is correct?",
-   "options": [
-    "It needs 3 minutes and must be lubricated",
-    "It cannot be used on children",
-    "It is the most reliable site for core temperature",
-    "It is noninvasive, very fast, and needs its own electronic device"
-   ],
-   "correct": 3,
-   "why": "The temporal artery thermometer is safe, noninvasive and very fast, but it needs its own electronic device."
-  },
-  {
-   "id": "q20",
-   "page": 23,
-   "prompt": "After taking a temperature, what should the nurse record?",
-   "options": [
-    "The brand of the thermometer",
-    "The site used and the reading",
-    "The patient’s room number",
-    "Only the time of day"
-   ],
-   "correct": 1,
-   "why": "Record the site you used and the reading. Before that: hand hygiene, gloves, clean the thermometer with an alcohol swab, rinse it in cool water, dry it and return it to its case."
-  }
- ],
- "map": {
-  "title": "Body Temperature",
-  "sub": "Chapter map",
-  "branches": [
-   {
-    "id": "what",
-    "label": "What it is",
-    "page": 1,
-    "children": [
-     {
-      "id": "what-balance",
-      "label": "Heat balance",
-      "page": 1,
-      "text": "Body temperature is the balance between heat produced and heat lost."
-     },
-     {
-      "id": "what-core",
-      "label": "Core and surface",
-      "page": 2,
-      "text": "Core is the deep tissue, about 37 C and steady. Surface is the skin, and it follows the room."
-     },
-     {
-      "id": "what-why",
-      "label": "Why measure",
-      "page": 3,
-      "text": "A baseline on admission, then the change over time and the response to treatment."
-     }
-    ]
-   },
-   {
-    "id": "range",
-    "label": "Range and fever",
-    "page": 4,
-    "children": [
-     {
-      "id": "range-normal",
-      "label": "Normal oral",
-      "page": 4,
-      "text": "36.5 to 37.5 C (97.6 to 99.6 F) for an adult."
-     },
-     {
-      "id": "range-pyrexia",
-      "label": "Pyrexia",
-      "page": 5,
-      "text": "Above 37.5 C, up to 41 C."
-     },
-     {
-      "id": "range-hyper",
-      "label": "Hyperpyrexia / hypothermia",
-      "page": 5,
-      "text": "41 C and above is hyperpyrexia. Below 35 C is hypothermia."
-     },
-     {
-      "id": "range-convert",
-      "label": "C to F",
-      "page": 6,
-      "text": "F = C x 9 / 5 + 32. 38.5 C gives 101.3 F."
-     }
-    ]
-   },
-   {
-    "id": "heat",
-    "label": "Heat loss",
-    "page": 7,
-    "children": [
-     {
-      "id": "heat-produce",
-      "label": "Production",
-      "page": 7,
-      "text": "Metabolism, muscle work and shivering."
-     },
-     {
-      "id": "heat-radiation",
-      "label": "Radiation",
-      "page": 8,
-      "text": "Infrared rays to a cooler surrounding, about 60 per cent at rest."
-     },
-     {
-      "id": "heat-conduction",
-      "label": "Conduction",
-      "page": 9,
-      "text": "Direct contact with a cooler object, like a cold cloth on the forehead."
-     },
-     {
-      "id": "heat-convection",
-      "label": "Convection",
-      "page": 10,
-      "text": "Moving air carries heat away from the body."
-     },
-     {
-      "id": "heat-evap",
-      "label": "Evaporation",
-      "page": 11,
-      "text": "Sweat turns to vapour and takes heat with it; it works even in heat."
-     }
-    ]
-   },
-   {
-    "id": "tools",
-    "label": "Thermometers",
-    "page": 12,
-    "children": [
-     {
-      "id": "tools-elec",
-      "label": "Electronic",
-      "page": 13,
-      "text": "10 seconds or less. Blue probe for oral, red probe for rectal."
-     },
-     {
-      "id": "tools-glass",
-      "label": "Glass",
-      "page": 14,
-      "text": "Long slender bulb for oral, short rounded bulb for rectal."
-     },
-     {
-      "id": "tools-care",
-      "label": "Care",
-      "page": 15,
-      "text": "Cool water only. Hot water expands the mercury and breaks the glass."
-     }
-    ]
-   },
-   {
-    "id": "sites",
-    "label": "Sites",
-    "page": 16,
-    "children": [
-     {
-      "id": "sites-oral",
-      "label": "Oral",
-      "page": 16,
-      "text": "Wait 15 minutes after food, drink or smoking. Not under 5 years, NG tube or mouth surgery."
-     },
-     {
-      "id": "sites-ax",
-      "label": "Axillary",
-      "page": 18,
-      "text": "5 to 10 minutes, and add 0.5 C to the reading."
-     },
-     {
-      "id": "sites-rec",
-      "label": "Rectal",
-      "page": 19,
-      "text": "Most accurate. 3.5 cm, 2 to 3 minutes, subtract 0.5 C."
-     },
-     {
-      "id": "sites-tym",
-      "label": "Tympanic",
-      "page": 20,
-      "text": "Pinna up and back in an adult, down and back in a child. About 2 seconds."
-     },
-     {
-      "id": "sites-temp",
-      "label": "Temporal",
-      "page": 21,
-      "text": "Forehead scan, noninvasive and fast, needs its own device."
-     }
-    ]
-   },
-   {
-    "id": "proc",
-    "label": "Recording",
-    "page": 23,
-    "children": [
-     {
-      "id": "proc-before",
-      "label": "Before",
-      "page": 22,
-      "text": "Hands, gloves, alcohol wipe, cool rinse, check it reads below 35 C."
-     },
-     {
-      "id": "proc-after",
-      "label": "After",
-      "page": 23,
-      "text": "Clean, dry, back in the case. Record the site and the reading."
-     }
-    ]
-   }
-  ]
- }
+  book: [],
+  quiz: [],
+  map: { center: '', branches: [] }
 };
 /* أمنية — state, storage and the plan engine */
 window.OMS = (function () {
@@ -707,9 +13,7 @@ window.OMS = (function () {
   var DATA = window.OM;
 
   /* ---------- catalogue ---------- */
-  var BOOKS = [
-    { id: 'bt', subject: 'Adult Nursing', title: 'Body Temperature', sub: 'Vital signs · Chapter 4', pages: 24 }
-  ];
+  var BOOKS = [];
 
   /* ---------- defaults ---------- */
   function defaults() {
@@ -735,12 +39,13 @@ window.OMS = (function () {
         finalReview: false
       },
       plan: null,
+      doc: null,
       marks: {},
       answers: {},
       learned: {},
       scores: [],
       ai: { key: '', log: [] },
-      ui: { wall: 'default', wallSrc: '', page: null },
+      ui: { wall: 'default', wallSrc: '', page: null, paste: '', busy: '', pdfErr: '' },
       timer: null
     };
   }
@@ -759,6 +64,24 @@ window.OMS = (function () {
       state.wizard = Object.assign(base.wizard, saved.wizard || {});
       state.ai = Object.assign(base.ai, saved.ai || {});
       state.ui = Object.assign(base.ui, saved.ui || {});
+      /* builds before the empty-start change carried the old chapter; drop anything
+         that points at a book which is no longer there */
+      if (!state.doc) {
+        state.plan = null;
+        state.marks = {};
+        state.answers = {};
+        state.scores = [];
+        state.lesson = null;
+        state.summary = null;
+        state.solve = null;
+        state.flash = null;
+        state.hist = [];
+        state.wizard.bookSrc = 'builtin';
+        state.wizard.pdfName = '';
+        state.wizard.pdfPages = 0;
+        state.wizard.from = 1;
+        state.wizard.to = 1;
+      }
       return state;
     } catch (e) { return state; }
   }
@@ -850,21 +173,32 @@ window.OMS = (function () {
 
   /* the book in play: the bundled chapter, or the PDF he uploaded */
   function bookInfo(w) {
-    w = w || state.wizard;
-    if (w.bookSrc === 'pdf' && w.pdfPages) {
-      return { kind: 'pdf', subject: 'كتابك', title: w.pdfName || 'PDF', sub: 'ملف مرفوع', pages: w.pdfPages };
+    var d = state.doc;
+    if (d) {
+      return {
+        kind: d.src === 'pdf' ? 'pdf' : 'text',
+        subject: 'كتابك',
+        title: d.name || 'كتابك',
+        sub: d.src === 'pdf' ? 'ملف مرفوع' : 'نص مرفوع',
+        pages: d.pages.length
+      };
     }
-    var b = book(w.book);
-    return { kind: 'builtin', subject: b.subject, title: b.title, sub: b.sub, pages: b.pages, id: b.id };
+    return { kind: 'none', subject: '', title: 'مفيش كتاب لسه', sub: '', pages: 1 };
   }
 
   function pagesMax(w) {
-    var b = bookInfo(w);
-    return Math.max(1, b.pages || 1);
+    return Math.max(1, state.doc ? state.doc.pages.length : 1);
   }
 
   function pageData(n) {
-    for (var i = 0; i < DATA.book.length; i++) if (DATA.book[i].n === n) return DATA.book[i];
+    var d = state.doc;
+    if (!d) return null;
+    for (var i = 0; i < d.pages.length; i++) {
+      if (d.pages[i].n === n) {
+        var ls = d.pages[i].lines || [];
+        return { n: n, t: (ls[0] || 'صفحة ' + n).slice(0, 90), lines: ls };
+      }
+    }
     return null;
   }
 
@@ -1193,6 +527,375 @@ window.OMS = (function () {
     DAYS: DAYS,
     DAY_ORD: DAY_ORD,
     pad: pad
+  };
+})();
+/* أمنية — text engine.
+   كل حاجة الموديولات بتوريها بتتحسب من النص اللي هو بيرفعه.
+   مفيش أي محتوى دراسة جوه التطبيق. */
+window.OMT = (function () {
+  'use strict';
+  var S = window.OMS;
+
+  var STOP = ('the a an and or of to in on for with from by as at is are was were be been being it its this that these those ' +
+    'which who whom whose what when where how why not no than then there their they them he she his her you your we our ' +
+    'can could may might must should would will shall do does did done have has had also such very more most less least ' +
+    'other another each both few many much some any all into over under about between during after before while because ' +
+    'if so but one two three first second same both only just like').split(' ');
+
+  function isStop(w) { return STOP.indexOf(String(w || '').toLowerCase()) >= 0; }
+
+  /* ---------------- the uploaded document ---------------- */
+  function doc() { return S.state.doc || null; }
+  function pageCount() { return doc() ? doc().pages.length : 0; }
+  function pageObj(n) {
+    var d = doc();
+    if (!d) return null;
+    for (var i = 0; i < d.pages.length; i++) if (d.pages[i].n === n) return d.pages[i];
+    return null;
+  }
+  function lines(n) { var p = pageObj(n); return p ? p.lines : []; }
+  function displayLines(n) {
+    var ls = lines(n), out = [];
+    ls.forEach(function (l, i) {
+      var t = String(l || '').trim();
+      if (!t) return;
+      var next = String(ls[i + 1] || '').trim().toLowerCase();
+      if (next && words(t).length <= 6 && next.indexOf(t.toLowerCase()) === 0) return;
+      out.push(t);
+    });
+    return out;
+  }
+  function pages() { var d = doc(); return d ? d.pages : []; }
+  function fromPdf() { var d = doc(); return !!(d && d.src === 'pdf'); }
+
+  /* ---------------- text ---------------- */
+  function sentences(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    t = t.replace(/([.!?])\s+(?=[A-Z0-9"'(\[])/g, '$1\n');
+    return t.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 2; });
+  }
+  /* a heading that the next line repeats is not a sentence of its own */
+  function joinLines(ls) {
+    var out = [];
+    ls.forEach(function (l, i) {
+      var t = String(l || '').trim();
+      if (!t) return;
+      var next = String(ls[i + 1] || '').trim().toLowerCase();
+      if (next && words(t).length <= 6 && next.indexOf(t.toLowerCase()) === 0) return;
+      out.push(t);
+    });
+    return out.join(' ');
+  }
+  function allSentences() {
+    var out = [];
+    pages().forEach(function (p) {
+      sentences(joinLines(p.lines)).forEach(function (s) { out.push({ s: s, page: p.n }); });
+    });
+    return out;
+  }
+  function words(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+
+  function clean(t) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^[\s"'“”(\[]+/, '').replace(/[\s"'“”)\].,;:]+$/, '');
+    t = t.replace(/^(?:the|a|an)\s+/i, '');
+    return t.trim();
+  }
+  function termLike(t) {
+    if (!t) return false;
+    var w = words(t);
+    if (!w.length || w.length > 3) return false;
+    if (t.length < 3 || t.length > 40) return false;
+    if (/^\d/.test(t)) return false;
+    if (isStop(w[0]) || isStop(w[w.length - 1])) return false;
+    for (var i = 1; i < w.length - 1; i++) if (isStop(w[i])) return false;
+    if (!/[a-z]/i.test(t)) return false;
+    return true;
+  }
+
+  /* phrases defined by the book itself: "X is ...", "X refers to ..." */
+  var DEF = /\s(is|are|means|refers to|is defined as|is called|includes|occurs when|happens when)\s/i;
+
+  function termsIn(sent) {
+    var out = [];
+    var m = DEF.exec(sent);
+    if (!m) return out;
+    var before = sent.slice(0, m.index);
+    var w = words(before);
+    for (var k = Math.min(3, w.length); k >= 1; k--) {
+      var cand = clean(w.slice(w.length - k).join(' '));
+      if (termLike(cand)) { out.push(cand); break; }
+    }
+    return out;
+  }
+
+  var cache = null, cacheKey = '';
+  function key() {
+    var d = doc();
+    return d ? (d.name + '|' + d.pages.length + '|' + (d.pages[0] ? d.pages[0].lines.length : 0)) : '';
+  }
+
+  /* the document's own vocabulary, ranked: defined terms first, then frequent phrases */
+  function terms() {
+    var k = key();
+    if (cache && cacheKey === k) return cache;
+    var map = {}, order = [];
+    function add(t, page, def, w) {
+      var kk = t.toLowerCase();
+      if (!map[kk]) { map[kk] = { t: t, page: page, def: def, n: 0, score: 0 }; order.push(kk); }
+      var x = map[kk];
+      x.n++;
+      x.score += w;
+      if (def && !x.def) { x.def = def; x.page = page; }
+    }
+    allSentences().forEach(function (o) {
+      termsIn(o.s).forEach(function (t) { add(t, o.page, o.s, 5); });
+      /* noun phrases that repeat across the book */
+      var ph = o.s.match(/\b[A-Za-z][A-Za-z\-]+(?:\s+[a-z][A-Za-z\-]+)?\b/g) || [];
+      ph.forEach(function (p) {
+        var c = clean(p);
+        if (!termLike(c)) return;
+        if (words(c).length < 2 && c.length < 8) return;
+        if (isStop(words(c)[0])) return;
+        add(c, o.page, null, 1);
+      });
+    });
+    var list = order.map(function (k2) { return map[k2]; });
+    list = list.filter(function (x) { return x.score >= 2; });
+    list.sort(function (a, b) { return (b.score - a.score) || (b.n - a.n) || (b.t.length - a.t.length); });
+    /* drop phrases contained in a stronger one with the same page */
+    var keep = [];
+    list.forEach(function (x) {
+      var dup = keep.some(function (y) {
+        return y.t.toLowerCase() === x.t.toLowerCase() ||
+          (x.t.length < 14 && y.t.toLowerCase().indexOf(x.t.toLowerCase()) >= 0);
+      });
+      if (!dup) keep.push(x);
+    });
+    cache = keep.slice(0, 80); cacheKey = k;
+    return cache;
+  }
+
+  function termsInLine(line) {
+    var low = ' ' + String(line).toLowerCase() + ' ';
+    var out = [];
+    terms().forEach(function (x) {
+      if (low.indexOf(' ' + x.t.toLowerCase()) >= 0) out.push(x.t);
+    });
+    return out.slice(0, 3);
+  }
+
+  /* numbers with a unit: the other half of a textbook */
+  function numbers() {
+    var out = [];
+    allSentences().forEach(function (o) {
+      var re = /\b(\d+(?:\.\d+)?)\s*(°?\s?C\b|°?\s?F\b|%|mg|ml|mmHg|hours?|minutes?|seconds?|days?|weeks?|months?|years?|times?|beats?)/g, m;
+      while ((m = re.exec(o.s))) {
+        out.push({ v: (m[1] + ' ' + m[2]).replace(/\s+/g, ' ').trim(), sent: o.s, page: o.page });
+      }
+    });
+    return out;
+  }
+
+  /* ---------------- quiz built from the text ---------------- */
+  function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function escRe(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function distinct(list) {
+    var seen2 = {}, out = [];
+    list.forEach(function (x) {
+      var k = String(x).toLowerCase();
+      if (seen2[k]) return;
+      seen2[k] = 1; out.push(x);
+    });
+    return shuffle(out);
+  }
+  function indexOfLabel(list, label) {
+    var k = String(label).toLowerCase();
+    for (var i = 0; i < list.length; i++) if (String(list[i]).toLowerCase() === k) return i;
+    return 0;
+  }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function pick(pool, not, n) {
+    var out = [], used = {};
+    used[String(not).toLowerCase()] = 1;
+    shuffle(pool.slice()).forEach(function (x) {
+      if (out.length >= n) return;
+      var k = String(x).toLowerCase();
+      if (used[k]) return;
+      used[k] = 1; out.push(x);
+    });
+    return out;
+  }
+
+  function quizFor(pageN) {
+    var all = terms(), nums = numbers();
+    var out = [], seen = {};
+    var pool = all.map(function (x) { return x.t; });
+
+    all.forEach(function (x, i) {
+      if (pageN && x.page !== pageN) return;
+      var sent = x.def;
+      if (!sent) return;
+      var w = words(sent);
+      if (w.length < 6) return;
+      var re = new RegExp(escRe(x.t), 'i');
+      if ((sent.match(re) || []).length !== 1) return;
+      if (seen[sent]) return;
+      var opts = pick(pool, x.t, 3);
+      if (opts.length < 2) return;
+      seen[sent] = 1;
+      var options = distinct([cap(x.t)].concat(opts.map(cap)));
+      out.push({
+        id: 'q-t' + i + '-' + x.page,
+        page: x.page,
+        kind: 'term',
+        prompt: cap(sent.replace(re, '______')),
+        options: options,
+        correct: indexOfLabel(options, cap(x.t)),
+        why: 'من صفحة ' + x.page + ': ' + sent
+      });
+    });
+
+    nums.forEach(function (x, i) {
+      if (pageN && x.page !== pageN) return;
+      var re = new RegExp('\\b' + escRe(x.v.split(' ')[0]) + '\\b');
+      if (!re.test(x.sent)) return;
+      if (seen[x.sent]) return;
+      var others = nums.filter(function (y) { return y.v !== x.v; }).map(function (y) { return y.v; });
+      var opts = pick(others, x.v, 3);
+      if (opts.length < 2) return;
+      seen[x.sent] = 1;
+      var options = distinct([x.v].concat(opts));
+      out.push({
+        id: 'q-n' + i + '-' + x.page,
+        page: x.page,
+        kind: 'num',
+        prompt: x.sent.replace(re, '______'),
+        options: options,
+        correct: indexOfLabel(options, x.v),
+        why: 'من صفحة ' + x.page + ': ' + x.sent
+      });
+    });
+
+    return out;
+  }
+
+  function buildQuiz(pageN, max) {
+    var list = quizFor(pageN);
+    if (!list.length) list = quizFor(null);
+    /* spread over pages: take one question per page first */
+    var byPage = {}, order = [];
+    list.forEach(function (q) {
+      if (!byPage[q.page]) { byPage[q.page] = []; order.push(q.page); }
+      byPage[q.page].push(q);
+    });
+    var out = [], round = 0, more = true;
+    while (more && (!max || out.length < max)) {
+      more = false;
+      order.forEach(function (p) {
+        if (byPage[p][round]) { out.push(byPage[p][round]); more = true; }
+      });
+      round++;
+      if (round > 12) break;
+    }
+    return max ? out.slice(0, max) : out;
+  }
+
+  /* ---------------- flashcards ---------------- */
+  function buildDeck() {
+    var out = [];
+    terms().forEach(function (x) {
+      if (!x.def) return;
+      var s = x.def;
+      if (s.length > 190) s = s.slice(0, 187) + '…';
+      out.push({ front: cap(x.t), back: s, page: x.page });
+    });
+    return out;
+  }
+
+  /* ---------------- mind map ---------------- */
+  function buildMap() {
+    var d = doc();
+    var t = terms();
+    var center = 'كتابك';
+    var first = pages()[0];
+    if (first && first.lines && first.lines[0]) center = String(first.lines[0]).trim().slice(0, 30);
+    else if (d && d.name) center = d.name.replace(/\.pdf$/i, '').replace(/[_\-]+/g, ' ').slice(0, 26);
+    var branches = t.filter(function (x) {
+      return String(x.t).toLowerCase() !== String(center).toLowerCase();
+    }).slice(0, 6).map(function (x, i) {
+      var kids = [];
+      allSentences().forEach(function (o) {
+        if (kids.length >= 3) return;
+        if (o.s.toLowerCase().indexOf(x.t.toLowerCase()) < 0) return;
+        if (o.s === x.def) return;
+        var w = words(o.s);
+        kids.push(w.slice(0, 6).join(' ') + (w.length > 6 ? '…' : ''));
+      });
+      return { id: 'b' + i, t: cap(x.t), page: x.page, def: x.def || '', kids: kids };
+    });
+    return { center: center, branches: branches };
+  }
+
+  /* ---------------- essay / solve ---------------- */
+  function solveSet() {
+    var out = [];
+    terms().forEach(function (x) {
+      if (!x.def || out.length >= 6) return;
+      var related = [];
+      allSentences().forEach(function (o) {
+        if (related.length >= 3) return;
+        if (o.s === x.def) return;
+        if (o.s.toLowerCase().indexOf(x.t.toLowerCase()) < 0) return;
+        related.push(o.s);
+      });
+      out.push({
+        term: cap(x.t),
+        page: x.page,
+        q: 'اشرح ' + x.t + ' زي ما الكتاب قاله.',
+        answer: [x.def].concat(related)
+      });
+    });
+    return out;
+  }
+
+  /* ---------------- summary ---------------- */
+  function summaryFor(from, to) {
+    var out = [];
+    pages().forEach(function (p) {
+      if (p.n < from || p.n > to) return;
+      var ss = sentences(joinLines(p.lines));
+      if (!ss.length) return;
+      var title = p.lines[0] ? p.lines[0].slice(0, 90) : 'Page ' + p.n;
+      var picked = [];
+      ss.forEach(function (s) {
+        if (picked.length >= 3) return;
+        if (s.slice(0, 60) === title) return;
+        var w = words(s);
+        if (w.length < 5) return;
+        var score = 0;
+        if (DEF.test(s)) score += 2;
+        if (/\d/.test(s)) score += 2;
+        if (w.length > 9) score += 1;
+        if (score > 0) picked.push({ s: s, score: score });
+      });
+      picked.sort(function (a, b) { return b.score - a.score; });
+      var lines = picked.length ? picked.slice(0, 3).map(function (x) { return x.s; })
+        : ss.slice(0, 2);
+      out.push({ n: p.n, t: title, lines: lines });
+    });
+    return out;
+  }
+
+  return {
+    doc: doc, pageCount: pageCount, pages: pages, pageObj: pageObj, lines: lines, fromPdf: fromPdf,
+    sentences: sentences, allSentences: allSentences, terms: terms, termsInLine: termsInLine, displayLines: displayLines,
+    numbers: numbers, buildQuiz: buildQuiz, buildDeck: buildDeck, buildMap: buildMap,
+    solveSet: solveSet, summaryFor: summaryFor, cap: cap
   };
 })();
 /* أمنية — offline PDF reader (pdf.js bundled locally, nothing leaves the device) */
@@ -1538,6 +1241,7 @@ window.OMUI = (function () {
   /* ---------------- home ---------------- */
   function vHome() {
     var plan = S.state.plan;
+    var doc = window.OMT ? window.OMT.doc() : null;
     var st = S.stats();
     var hasKey = !!S.state.ai.key;
     var h = '';
@@ -1546,7 +1250,8 @@ window.OMUI = (function () {
     h += '<div class="om-brand"><div class="om-brand-l"><span class="om-mark">' + ic('moon') + '</span><b>أمنية</b></div>' +
       '<button class="om-iconbtn" data-a="go" data-to="settings" aria-label="الإعدادات">' + ic('gear') + '</button></div>';
     h += '<div class="om-greet"><h1>إزيك يا محمد</h1><p>' +
-      (plan ? 'خطتك جاهزة، باقي ' + S.ar(S.planStats(plan).total - S.planStats(plan).done) + ' جلسة.' : 'نبدأ منين النهاردة؟') +
+      (plan ? 'خطتك جاهزة، باقي ' + S.ar(S.planStats(plan).total - S.planStats(plan).done) + ' جلسة.'
+        : (doc ? 'كتابك مرفوع، نبدأ منين؟' : 'ارفع كتابك ونبدأ.')) +
       '</p></div></div>';
 
     h += '<div class="om-homebody">';
@@ -1572,11 +1277,17 @@ window.OMUI = (function () {
           '<div class="om-pc-next-t"><b>خلصت الخطة كلها</b><span>اعمل خطة جديدة أو راجع نقاط الضعف</span></div></div>';
       }
       h += '</div>';
+    } else if (!doc) {
+      h += '<button class="om-card om-card--btn" style="padding:18px;display:block;text-align:right;width:100%" data-a="go" data-to="import">' +
+        '<div class="om-pick-i" style="width:42px;height:42px;margin-bottom:12px">' + ic('plus') + '</div>' +
+        '<h2 class="om-pc-t" style="margin:0">ارفع كتابك</h2>' +
+        '<p class="om-hint" style="margin-top:4px">PDF من جهازك أو نص جاهز. مفيش أي فصل محفوظ جوه التطبيق: اللي ترفعه إنت هو اللي بيتذاكر.</p>' +
+        '<div class="om-pc-btns"><span class="om-btn om-btn--sm">' + ic('plus') + 'ابدأ من هنا</span></div></button>';
     } else {
       h += '<div class="om-card" style="padding:18px">' +
         '<div class="om-pick-i" style="width:42px;height:42px;margin-bottom:12px">' + ic('calendar') + '</div>' +
         '<h2 class="om-pc-t" style="margin:0">لسه مفيش خطة</h2>' +
-        '<p class="om-hint" style="margin-top:4px">اختار صفحات الفصل، وحدد وقتك، وأمنية تقسمهم لك جلسات بميعاد.</p>' +
+        '<p class="om-hint" style="margin-top:4px">اختار صفحات كتابك، وحدد وقتك، وأمنية تقسمهم لك جلسات بميعاد.</p>' +
         '<div class="om-pc-btns"><button class="om-btn om-btn--sm" data-a="new-plan">' + ic('spark') + 'اعمل خطة</button></div></div>';
     }
 
@@ -1584,7 +1295,9 @@ window.OMUI = (function () {
     h += '<span class="om-hubcard-i">' + ic('spark') + '</span>';
     h += '<span class="om-hubcard-t"><b>مساحة العمل</b><span>شرح، ملخص، كويز، فلاش كاردز، خريطة، نقاط الضعف</span></span>';
     h += '<span class="om-pick-c">' + ic('chev') + '</span></button>';
-    h += '<button class="om-linkrow" data-a="go" data-to="explain">' + ic('bulb') + '<span>اسأل عن أي صفحة في الفصل</span>' + ic('chev') + '</button>';
+    if (doc && hasKey) {
+      h += '<button class="om-linkrow" data-a="go" data-to="explain">' + ic('bulb') + '<span>اسأل عن أي صفحة في كتابك</span>' + ic('chev') + '</button>';
+    }
 
     if (!hasKey) {
       h += '<div class="om-note">' + ic('key') + '<span>المساعد الذكي محتاج مفتاح Gemini مجاني. حطه من الإعدادات وهو بيشتغل على جهازك بس.</span></div>';
@@ -1955,7 +1668,7 @@ window.OMUI = (function () {
     h += '<div class="om-scroll" style="flex:1 1 auto"><div class="om-inner"><div class="om-chat">';
 
     h += '<div class="om-msg om-msg--ai" style="max-width:100%;margin-left:0">الإجابات من كتابك — وبيقولك رقم الصفحة اللي الكلام فيها. مش هيفتي من برّه الكتاب.' +
-      '<div class="om-msg-p">' + ic('book') + 'Body Temperature • ' + S.ar(OM.book.length) + ' صفحة</div></div>';
+      '<div class="om-msg-p">' + ic('book') + 'من كتابك • ' + S.ar(S.pagesMax(S.state.wizard)) + ' صفحة</div></div>';
 
     if (!st.ai.key) {
       h += '<div class="om-note" style="margin-bottom:12px">' + ic('key') +
@@ -2030,9 +1743,9 @@ window.OMUI = (function () {
 
     if (!st.answered) {
       h += '<div class="om-empty" style="margin-top:10px"><div class="om-empty-i">' + ic('target') + '</div>' +
-        '<b>ابدأ كويز 20 سؤال</b><span>على فصل حرارة الجسم، وهنطلع لك الصفحات اللي محتاجة مراجعة.</span></div>' +
+        '<b>ابدأ كويز من كتابك</b><span>الأسئلة بتتصنع من صفحاتك، وكل غلطة بتتحسب على صفحتها.</span></div>' +
         '<div class="om-gap"></div><button class="om-btn" data-a="quiz-all">' + ic('play') + 'ابدأ الكويز</button>' +
-        (S.bookInfo().kind === 'pdf' ? '<p class="om-hint" style="margin-top:10px">الكويز المبني جوه أمنية على فصل حرارة الجسم، وأرقام صفحاته بتاعة الفصل ده.</p>' : '');
+        '';
       h += '<div class="om-gap-l"></div></div></div></div>';
       return h;
     }
@@ -2083,10 +1796,10 @@ window.OMUI = (function () {
   function startQuiz(opts) {
     var list;
     if (opts.mode === 'page') {
-      list = OM.quiz.filter(function (q) { return q.page === opts.page; });
-      if (!list.length) list = OM.quiz.slice(0, 5);
+      list = (OM.quiz || []).filter(function (q) { return q.page === opts.page; });
+      if (!list.length) list = (OM.quiz || []).slice(0, 5);
     } else {
-      list = OM.quiz.slice();
+      list = (OM.quiz || []).slice();
     }
     quiz = { list: list, i: 0, chosen: null, checked: false, right: 0, wrong: 0, mode: opts.mode, page: opts.page || null, done: false };
     U.nav.page = 'quiz';
@@ -2156,10 +1869,10 @@ window.OMUI = (function () {
 
   /* ---------------- mind map ---------------- */
   function vMap() {
-    var m = OM.map;
+    var m = OM.map || { center: '', branches: [] };
     var cx = 170, cy = 166, R = 110;
     var branches = m.branches;
-    var h = topbar('خريطة الفصل', 'Body Temperature • اضغط على أي فرع', {
+    var h = topbar('خريطة الفصل', 'اضغط على أي فرع', {
       action: '<button class="om-iconbtn" data-a="go" data-to="weak" aria-label="نقاط الضعف">' + ic('chart') + '</button>'
     });
     h += '<div class="om-scroll"><div class="om-inner"><div class="om-mapwrap">';
@@ -2246,7 +1959,7 @@ window.OMUI = (function () {
 
     h += '<div class="om-set-sec"><div class="om-set-h">عن التطبيق</div><div class="om-card">' +
       '<div class="om-kv"><b>أمنية</b><span>نسخة 3</span></div>' +
-      '<div class="om-kv"><b>الفصل</b><span>Body Temperature • ' + S.ar(OM.book.length) + ' صفحة • ' + S.ar(OM.quiz.length) + ' سؤال</span></div>' +
+      '<div class="om-kv"><b>كتابك</b><span>' + (window.OMT && window.OMT.doc() ? esc(window.OMT.doc().name) + ' • ' + S.ar(window.OMT.pageCount()) + ' صفحة' : 'لسه مرفعتش حاجة') + '</span></div>' +
       '<div class="om-kv"><b>الشغل أوفلاين</b><span>شغال</span></div></div></div>';
 
     h += '<div class="om-gap-l"></div></div></div></div>';
@@ -2277,14 +1990,14 @@ window.OMUI = (function () {
       });
       inner += '<p class="om-hint" style="margin-top:10px">الفصل المبني جوه أمنية هو اللي عليه الكويز وخريطة الفصل. أي كتاب ترفعه بيشتغل مع الخطة والشرح.</p>';
     } else if (sh.type === 'page') {
-      inner = '<h3>اختار الصفحة</h3><p>' + S.ar(OM.book.length) + ' صفحة في الفصل.</p>';
-      OM.book.forEach(function (p) {
+      inner = '<h3>اختار الصفحة</h3><p>' + S.ar((OM.book || []).length) + ' صفحة في الفصل.</p>';
+      (OM.book || []).forEach(function (p) {
         inner += '<button class="om-sheet-row' + (sh.data && sh.data.sel === p.n ? ' om-sheet-row--on' : '') + '" data-a="set-page" data-v="' + p.n + '">' +
           '<b>صفحة ' + S.ar(p.n) + ' <span style="font-weight:500;direction:ltr;display:inline-block">' + esc(p.t) + '</span></b>' + ic('chev') + '</button>';
       });
     } else if (sh.type === 'node') {
       var br = null;
-      OM.map.branches.forEach(function (b) { if (b.id === sh.data.id) br = b; });
+      (OM.map || { branches: [] }).branches.forEach(function (b) { if (b.id === sh.data.id) br = b; });
       if (br) {
         inner = '<h3>' + esc(br.label) + '</h3><p>صفحة ' + S.ar(br.page) + ' وما بعدها.</p><div class="om-node-x">';
         br.children.forEach(function (c) {
@@ -2302,7 +2015,7 @@ window.OMUI = (function () {
       }
     } else if (sh.type === 'mistakes') {
       var n = sh.data.n;
-      var rows = OM.quiz.filter(function (q) { return q.page === n && S.state.answers[q.id] != null; });
+      var rows = (OM.quiz || []).filter(function (q) { return q.page === n && S.state.answers[q.id] != null; });
       inner = '<h3>أخطاء صفحة ' + S.ar(n) + '</h3><p>' + (rows.length ? S.ar(rows.length) + ' سؤال جاوبته من الصفحة دي.' : 'لسه مجاوبتش على أسئلة من الصفحة دي.') + '</p>';
       rows.forEach(function (q) {
         var mine = S.state.answers[q.id];
@@ -2333,84 +2046,18 @@ window.OMUI = (function () {
   U.weakTab = function (v) { if (v !== undefined) weakTab = v; return weakTab; };
   U.clock = clock;
 })();
-/* أمنية — AI workspace: hub, lesson (interleaved), summary, solve, flashcards, focus, success */
+/* أمنية — AI workspace: hub, import, lesson, summary, quiz, solve, flashcards, mind map, weak points */
 (function () {
   'use strict';
   var S = window.OMS;
-  var OM = S.DATA;
+  var T = window.OMT;
   var U = window.OMUI;
-  var ic = U.ic, esc = U.esc, ltr = U.ltr, pgs = U.pgs, topbar = U.topbar, ring = U.ring;
-
-  /* ---------------- glossary: chapter terms, Arabic ----------------
-     Only terms that are the book's own vocabulary. Used for the term chips
-     under each book sentence, and as the offline gloss when there is no key. */
-  var GLOSS = [
-    ['body temperature', 'حرارة الجسم'],
-    ['heat produced', 'الحرارة المتولدة'],
-    ['heat lost', 'الحرارة المفقودة'],
-    ['metabolism', 'الأيض'],
-    ['hypothalamus', 'تحت المهاد'],
-    ['thermostat', 'منظم الحرارة'],
-    ['baseline', 'القراءة الأساسية'],
-    ['oral', 'عن طريق الفم'],
-    ['axillary', 'تحت الإبط'],
-    ['rectal', 'عن طريق الشرج'],
-    ['tympanic', 'من الأذن'],
-    ['temporal', 'من الجبهة'],
-    ['pyrexia', 'حمى'],
-    ['fever', 'سخونية'],
-    ['hyperthermia', 'فرط الحرارة'],
-    ['hypothermia', 'انخفاض الحرارة'],
-    ['heat stroke', 'ضربة الشمس'],
-    ['heat exhaustion', 'إجهاد حراري'],
-    ['thermometer', 'ترمومتر'],
-    ['celsius', 'مئوي'],
-    ['fahrenheit', 'فهرنهايت'],
-    ['pulse', 'النبض'],
-    ['respiration', 'التنفس'],
-    ['blood pressure', 'ضغط الدم'],
-    ['vital signs', 'العلامات الحيوية'],
-    ['infection', 'عدوى'],
-    ['inflammation', 'التهاب'],
-    ['dehydration', 'جفاف'],
-    ['shivering', 'الرعشة'],
-    ['sweating', 'العرق'],
-    ['vasodilation', 'توسع الأوعية'],
-    ['vasoconstriction', 'تضيق الأوعية'],
-    ['growth spurt', 'قفزة النمو'],
-    ['growth rate', 'معدل النمو'],
-    ['infantile', 'في سن الرضاعة'],
-    ['juvenile', 'في سن الطفولة'],
-    ['pubertal', 'في سن البلوغ'],
-    ['organism', 'الكائن الحي'],
-    ['sudden increase', 'زيادة مفاجئة'],
-    ['nurse', 'الممرض'],
-    ['patient', 'المريض'],
-    ['measurement', 'القياس'],
-    ['normal range', 'المدى الطبيعي'],
-    ['environment', 'البيئة'],
-    ['exercise', 'المجهود'],
-    ['stress', 'التوتر'],
-    ['hormone', 'هرمون'],
-    ['age', 'العمر']
-  ];
-  function termsIn(line) {
-    var low = String(line).toLowerCase(), out = [];
-    GLOSS.forEach(function (g) { if (low.indexOf(g[0]) >= 0) out.push(g); });
-    return out;
-  }
-  function termChips(line) {
-    var t = termsIn(line);
-    if (!t.length) return '';
-    return '<div class="om-termrow">' + t.map(function (g) {
-      return '<span class="om-term">' + esc(g[1]) + '<i>' + ltr(esc(g[0])) + '</i></span>';
-    }).join('') + '</div>';
-  }
+  var ic = U.ic, esc = U.esc, ltr = U.ltr, pgs = U.pgs, ring = U.ring;
 
   /* ---------------- shared bits ---------------- */
   function noKeyLine(what) {
     if (S.state.ai.key) return '';
-    return '<div class="om-keyline">' + ic('key') + '<span>' + esc(what) + ' محتاج مفتاح Gemini. اللي تحت شغال من كتابك من غير مفتاح.</span>' +
+    return '<div class="om-keyline">' + ic('key') + '<span>' + esc(what) + ' بالذكاء محتاج مفتاح Gemini. كل اللي تحت بيتحسب من كتابك من غير مفتاح.</span>' +
       '<button class="om-keyline-b" data-a="go" data-to="settings">الإعدادات</button></div>';
   }
   function headPill(back, title, chip) {
@@ -2419,47 +2066,34 @@ window.OMUI = (function () {
       '<div class="om-less-pill"><b>' + esc(title) + '</b>' + (chip ? '<span>' + chip + '</span>' : '') + '</div></div>';
   }
   function planSession() {
+    var max = Math.max(1, T.pageCount());
     var p = S.state.plan;
     var s = p ? S.nextSession(p) : null;
     if (s) return s;
     var w = S.state.wizard;
     var pages = S.selectedPages(w);
-    return { i: 1, from: pages[0] || 1, to: pages[pages.length - 1] || 5, len: 25, gap: 0 };
+    return { i: 1, from: pages[0] || 1, to: pages[pages.length - 1] || max, len: 25, gap: 0 };
+  }
+  function noDoc() {
+    return '<div class="om-scroll"><div class="om-inner om-less">' +
+      headPill(1, 'محتاج كتابك الأول', '') +
+      '<div class="om-hub-empty">' + ic('book') + '<span>ارفع PDF أو الزق نص، وبعدها كل الموديولات بتشتغل من صفحاتك.</span></div>' +
+      '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">' + ic('plus') + 'ارفع كتابك</button>' +
+      '<div class="om-gap-l"></div></div></div>';
   }
 
-  /* ---------------- page text: built-in chapter or the user's PDF ---------------- */
-  var TX = { lines: {}, loading: {} };
-  var IMG = {}, IMGL = {};
-  function isPdf() { return S.state.wizard.bookSrc === 'pdf' && S.state.wizard.pdfPages > 0; }
-  function linesOf(n) {
-    if (!isPdf()) { var pd = S.pageData(n); return pd ? pd.lines : []; }
-    return TX.lines[n] || [];
-  }
+  /* ---------------- page text / image ---------------- */
+  function linesOf(n) { return T.lines(n); }
   function titleOf(n) {
-    if (!isPdf()) { var pd = S.pageData(n); return pd ? pd.t : 'Page ' + n; }
-    var l = TX.lines[n];
-    return l && l.length ? l[0].slice(0, 80) : 'Page ' + n;
-  }
-  function loadingPages() {
-    return Object.keys(TX.loading).length > 0;
-  }
-  function loadPages(pages) {
-    if (!isPdf() || !window.OMP || !window.OMP.pageTexts) return;
-    var todo = pages.filter(function (n) { return !TX.lines[n] && !TX.loading[n]; });
-    if (!todo.length) return;
-    todo.forEach(function (n) { TX.loading[n] = 1; });
-    window.OMP.pageTexts(todo).then(function (res) {
-      (res || []).forEach(function (p) { TX.lines[p.n] = p.lines || []; delete TX.loading[p.n]; });
-      todo.forEach(function (n) { delete TX.loading[n]; });
-      if (document.querySelector('.om-less') && window.Omnia) window.Omnia.render();
-    })['catch'](function () {
-      todo.forEach(function (n) { delete TX.loading[n]; });
-      if (document.querySelector('.om-less') && window.Omnia) window.Omnia.render();
-    });
+    var p = T.pageObj(n);
+    if (!p) return 'صفحة ' + n;
+    var l = p.lines.filter(function (x) { return x && x.length > 2; })[0] || '';
+    return l ? l.slice(0, 80) : 'صفحة ' + n;
   }
   function pageImg(n) {
+    if (!T.fromPdf() || !window.OMP) return '';
     if (IMG[n]) return IMG[n];
-    if (!IMGL[n] && window.OMP && window.OMP.pageImage) {
+    if (!IMGL[n]) {
       IMGL[n] = 1;
       window.OMP.pageImage(n, 900).then(function (url) {
         IMG[n] = url; delete IMGL[n];
@@ -2468,19 +2102,28 @@ window.OMUI = (function () {
     }
     return '';
   }
+  var IMG = {}, IMGL = {};
+  function termChips(line) {
+    var t = T.termsInLine(line);
+    if (!t.length) return '';
+    return '<div class="om-termrow">' + t.map(function (x) {
+      return '<span class="om-term">' + ltr(esc(T.cap(x))) + '</span>';
+    }).join('') + '</div>';
+  }
 
   /* ================= hub ================= */
   var MODULES = [
     { id: 'lesson', ic: 'bulb', t: 'شرح تفصيلي', d: 'شرح سطر بسطر من كتابك', page: 'lesson' },
-    { id: 'summary', ic: 'layers', t: 'ملخص', d: 'ملخص مرتب بمصادره', page: 'summary' },
-    { id: 'quiz', ic: 'target', t: 'كويز', d: 'أسئلة بتصحيح فوري', page: 'quiz' },
+    { id: 'summary', ic: 'layers', t: 'ملخص', d: 'أهم جمل كل صفحة بمصادرها', page: 'summary' },
+    { id: 'quiz', ic: 'target', t: 'كويز', d: 'أسئلة بتتصنع من صفحاتك', page: 'quiz' },
     { id: 'solve', ic: 'page', t: 'حلّ سؤال', d: 'سؤال مقالي وإجابة نموذجية', page: 'solve' },
-    { id: 'flash', ic: 'cards', t: 'فلاش كاردز', d: 'كروت جاهزة للحفظ', page: 'flash' },
-    { id: 'map', ic: 'map', t: 'خريطة ذهنية', d: 'حوّل كتابك لأفكار مترابطة', page: 'map' },
-    { id: 'weak', ic: 'chart', t: 'نقاط الضعف', d: 'حلّل أخطاءك الأخيرة', page: 'weak' }
+    { id: 'flash', ic: 'cards', t: 'فلاش كاردز', d: 'مصطلحات كتابك على كروت', page: 'flash' },
+    { id: 'map', ic: 'map', t: 'خريطة ذهنية', d: 'حوّل صفحاتك لأفكار مترابطة', page: 'map' },
+    { id: 'weak', ic: 'chart', t: 'نقاط الضعف', d: 'أخطاءك على صفحاتها', page: 'weak' }
   ];
 
   function vHub() {
+    var d = T.doc();
     var plan = S.state.plan;
     var ps = plan ? S.planStats(plan) : null;
     var g = S.state.growth || { sessions: 0 };
@@ -2494,6 +2137,20 @@ window.OMUI = (function () {
       '<button class="om-iconbtn" data-a="go" data-to="settings" aria-label="الإعدادات">' + ic('gear') + '</button>' +
       '<button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button></div></div>';
 
+    /* the book itself */
+    if (!d) {
+      h += '<button class="om-doccard om-doccard--empty" data-a="go" data-to="import">' +
+        '<span class="om-doccard-i">' + ic('plus') + '</span>' +
+        '<span class="om-doccard-t"><b>لسه مفيش كتاب</b><span>ارفع PDF أو الزق نص، والموديولات السبعة بتشتغل عليه</span></span>' +
+        '<span class="om-mod-c">' + ic('chev') + '</span></button>';
+    } else {
+      h += '<div class="om-doccard">' +
+        '<span class="om-doccard-i">' + ic('book') + '</span>' +
+        '<span class="om-doccard-t"><b>' + ltr(esc(d.name)) + '</b><span>' + S.ar(T.pageCount()) + ' صفحة • ' +
+        (d.src === 'pdf' ? 'PDF' : 'نص') + ' • ' + S.ar(T.terms().length) + ' مصطلح</span></span>' +
+        '<button class="om-iconbtn" data-a="go" data-to="import" aria-label="تغيير الكتاب">' + ic('edit') + '</button></div>';
+    }
+
     /* growth track */
     h += '<div class="om-growth">';
     h += '<div class="om-growth-h"><span class="om-growth-k">مسار النمو</span>' +
@@ -2505,9 +2162,10 @@ window.OMUI = (function () {
     h += '</div>';
 
     h += '<h2 class="om-hub-q">إيه اللي تحبه نعمله؟</h2>';
+    if (!d) h += '<p class="om-hub-note">كل واحدة بتفتح على طول أول ما ترفع كتابك.</p>';
     h += '<div class="om-mods">';
     MODULES.forEach(function (m, i) {
-      h += '<button class="om-mod' + (i === 0 ? ' om-mod--on' : '') + '" data-a="hub-open" data-v="' + m.id + '">' +
+      h += '<button class="om-mod' + (i === 0 ? ' om-mod--on' : '') + (d ? '' : ' om-mod--wait') + '" data-a="hub-open" data-v="' + m.id + '">' +
         '<span class="om-mod-i">' + ic(m.ic) + '</span>' +
         '<span class="om-mod-t"><b>' + esc(m.t) + '</b><span>' + esc(m.d) + '</span></span>' +
         '<span class="om-mod-c">' + ic('chev') + '</span></button>';
@@ -2527,6 +2185,45 @@ window.OMUI = (function () {
     return h;
   }
 
+  /* ================= import ================= */
+  function vImport() {
+    var d = T.doc();
+    var busy = S.state.ui && S.state.ui.busy === 'pdf';
+    var err = (S.state.ui && S.state.ui.pdfErr) || '';
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'كتابك', d ? S.ar(T.pageCount()) + ' صفحة' : '');
+    h += '<p class="om-hint om-hint--tight" style="margin:0 2px 14px">أمنية مبتحطش أي محتوى دراسة من عندها. اللي بترفعه إنت هو اللي بتشتغل عليه، وبيتحفظ على جهازك.</p>';
+
+    if (d) {
+      h += '<div class="om-doccard"><span class="om-doccard-i">' + ic('book') + '</span>' +
+        '<span class="om-doccard-t"><b>' + ltr(esc(d.name)) + '</b><span>' + S.ar(T.pageCount()) + ' صفحة • ' +
+        S.ar(T.terms().length) + ' مصطلح • ' + S.ar(d.lines || 0) + ' سطر</span></span></div>' +
+        '<div class="om-gap"></div>';
+    }
+
+    h += '<div class="om-card" style="padding:16px">';
+    h += '<div class="om-card-t">' + ic('plus') + 'ارفع PDF</div>';
+    h += '<p class="om-hint" style="margin-top:4px">بيتقرأ على جهازك، وبيعمل صفحة صفحة بصورتها ونصها.</p>';
+    h += '<div style="margin-top:12px"><button class="om-btn om-btn--sm" data-a="book-upload"' + (busy ? ' disabled' : '') + '>' +
+      ic('plus') + (busy ? 'بقرأ الملف…' : 'اختار ملف PDF') + '</button></div>';
+    h += '<input type="file" accept="application/pdf,.pdf" id="om-bookfile" class="om-hidden">';
+    h += '</div>';
+
+    h += '<div class="om-card" style="padding:16px">';
+    h += '<div class="om-card-t">' + ic('edit') + 'أو الزق نص</div>';
+    h += '<p class="om-hint" style="margin-top:4px">لو معاك نص المحاضرة جاهز، الزقه هنا وكل سطر بيتحول لمحتوى تقدر تذاكره.</p>';
+    h += '<textarea id="om-paste" rows="5" dir="auto" data-bind="docpaste" placeholder="الزق النص هنا…" style="margin-top:10px;width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--ink);font-size:13px;line-height:1.7;resize:vertical">' + esc(S.state.ui.paste || '') + '</textarea>';
+    h += '<div style="margin-top:10px"><button class="om-btn om-btn--sm' + (S.state.ui.paste ? '' : ' om-btn--ghost') + '" data-a="doc-save">' + ic('check') + 'استخدم النص</button></div>';
+    h += '</div>';
+
+    if (busy) h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span><p class="om-hint" style="margin-top:8px">بستخرج نص كل صفحة…</p></div>';
+    if (err) h += '<div class="om-note om-note--err">' + ic('alert') + '<span>' + esc(err) + '</span></div>';
+    if (d) h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost om-btn--flat" data-a="doc-clear">' + ic('trash') + 'امسح الكتاب ده</button>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
   /* ================= lesson: interleaved explanation ================= */
   function lessonState() {
     if (!S.state.lesson) S.state.lesson = { page: 0, ai: {}, qa: [], busy: false };
@@ -2534,13 +2231,14 @@ window.OMUI = (function () {
   }
 
   function vLesson() {
+    if (!T.doc()) return noDoc();
     var s = planSession();
-    var pages = S.range(s.from, s.to);
+    var max = Math.max(1, T.pageCount());
+    var pages = S.range(Math.max(1, Math.min(s.from, max)), Math.max(1, Math.min(s.to, max)));
     var L = lessonState();
     var pn = L.page && pages.indexOf(L.page) >= 0 ? L.page : pages[0];
-    loadPages(pages);
-    var lines = linesOf(pn);
-    var img = isPdf() ? pageImg(pn) : '';
+    var lines = T.displayLines(pn);
+    var img = pageImg(pn);
     var ai = (L.ai && L.ai[pn]) || null;
     var h = '';
 
@@ -2556,14 +2254,12 @@ window.OMUI = (function () {
       h += '<div class="om-pageimg"><img src="' + img + '" alt="صفحة ' + S.ar(pn) + '"></div>';
       h += '<div class="om-less-sub">' + ic('bulb') + '<span>شرح سطر بسطر</span></div>';
     } else {
-      if (isPdf()) h += '<div class="om-pageimg om-pageimg--load"><span class="om-typing"><i></i><i></i><i></i></span></div>';
+      if (T.fromPdf()) h += '<div class="om-pageimg om-pageimg--load"><span class="om-typing"><i></i><i></i><i></i></span></div>';
       h += '<h2 class="om-less-title">' + ltr(esc(titleOf(pn))) + '</h2>';
     }
 
     if (!lines.length) {
-      h += '<div class="om-hub-empty">' + ic('alert') + '<span>' +
-        (isPdf() && loadingPages() ? 'بستخرج نص الصفحة…' : 'مفيش سطور مقروءة من الصفحة دي (يمكن الصفحة صورة).') +
-        '</span></div>';
+      h += '<div class="om-hub-empty">' + ic('alert') + '<span>الصفحة دي مفيهاش نص مقروء (يمكن صورة). جرّب صفحة تانية.</span></div>';
     }
 
     lines.forEach(function (line, i) {
@@ -2576,7 +2272,7 @@ window.OMUI = (function () {
     });
 
     if (L.busy) h += '<div class="om-less-b"><span class="om-typing"><i></i><i></i><i></i></span></div>';
-    if (S.state.ai.key && !ai) {
+    if (S.state.ai.key && !ai && lines.length) {
       h += '<button class="om-btn om-btn--ghost om-btn--sm" data-a="lesson-ai">' + ic('spark') + 'اشرح الصفحة دي بالعربي</button>';
     }
 
@@ -2591,7 +2287,6 @@ window.OMUI = (function () {
     h += '</div>';
     h += '<div class="om-gap-l"></div></div></div>';
 
-    /* jump pill + composer (only when there is really a "latest" further down) */
     if (lines.length > 4 || (L.qa || []).length > 2) {
       h += '<button class="om-jump" data-a="lesson-jump">' + ic('up') + 'نزّل لآخر حاجة</button>';
     }
@@ -2604,26 +2299,19 @@ window.OMUI = (function () {
 
   /* ================= summary ================= */
   function sumState() {
-    if (!S.state.summary) {
-      var s = planSession();
-      S.state.summary = { from: s.from, to: s.to, text: '', page: 0, busy: false, err: '' };
-    }
-    return S.state.summary;
+    var s = planSession();
+    if (!S.state.summary) S.state.summary = { from: s.from, to: s.to, text: '', page: 0, busy: false, err: '' };
+    var max = Math.max(1, T.pageCount());
+    var st = S.state.summary;
+    if (st.from > max) { st.from = 1; st.to = max; }
+    if (st.to > max) st.to = max;
+    return st;
   }
-  function localSummary(from, to) {
-    var out = [];
-    S.range(from, to).forEach(function (n) {
-      var ls = linesOf(n);
-      if (!ls.length) return;
-      var t = titleOf(n);
-      var body = ls.filter(function (l, i) { return !(i === 0 && l.slice(0, 60) === t); });
-      out.push({ n: n, t: t, lines: body.slice(0, 2) });
-    });
-    return out;
-  }
+  function localSummary(from, to) { return T.summaryFor(from, to); }
   function vSummary() {
+    if (!T.doc()) return noDoc();
     var st = sumState();
-    loadPages(S.range(st.from, st.to));
+    var max = Math.max(1, T.pageCount());
     var rows = localSummary(st.from, st.to);
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
@@ -2631,8 +2319,8 @@ window.OMUI = (function () {
     if (!S.state.ai.key) h += noKeyLine('الملخص المكتوب');
 
     h += '<div class="om-range">' +
-      '<label class="om-range-f"><span>من صفحة</span><input type="number" min="1" max="' + S.pagesMax(S.state.wizard) + '" value="' + st.from + '" data-bind="sumfrom"></label>' +
-      '<label class="om-range-f"><span>لـ صفحة</span><input type="number" min="1" max="' + S.pagesMax(S.state.wizard) + '" value="' + st.to + '" data-bind="sumto"></label>' +
+      '<label class="om-range-f"><span>من صفحة</span><input type="number" min="1" max="' + max + '" value="' + st.from + '" data-bind="sumfrom"></label>' +
+      '<label class="om-range-f"><span>لـ صفحة</span><input type="number" min="1" max="' + max + '" value="' + st.to + '" data-bind="sumto"></label>' +
       '</div>';
 
     h += '<div class="om-sum-card">';
@@ -2642,7 +2330,7 @@ window.OMUI = (function () {
         '<div class="om-sum-t"><b>' + ltr(esc(r.t)) + '</b>' +
         r.lines.map(function (l) { return '<span>' + ltr(esc(l)) + '</span>'; }).join('') + '</div></div>';
     });
-    if (!rows.length) h += '<p class="om-hint">' + (isPdf() && loadingPages() ? 'بستخرج نص الصفحات…' : 'اختار صفحات فيها محتوى.') + '</p>';
+    if (!rows.length) h += '<p class="om-hint">الصفحات دي مفيهاش نص كفاية. وسّع المدى.</p>';
     h += '<div class="om-sum-src">' + ic('book') + '<span>المصادر: ' + rows.map(function (r) { return 'صفحة ' + S.ar(r.n); }).join(' • ') + '</span></div>';
     h += '</div>';
 
@@ -2659,61 +2347,77 @@ window.OMUI = (function () {
     return h;
   }
 
-  /* ================= solve ================= */
+  /* ================= solve: essay question + model answer from his text ================= */
   function solveState() {
-    if (!S.state.solve) S.state.solve = { q: '', text: '', page: 0, busy: false, err: '', local: null };
+    if (!S.state.solve) S.state.solve = { q: '', text: '', page: 0, busy: false, err: '', local: null, term: '', answer: null };
     return S.state.solve;
   }
   function bestSentences(q, max) {
     var words = String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (x) { return x.length > 3; });
     var hits = [];
-    S.range(1, S.pagesMax(S.state.wizard)).forEach(function (n) {
-      var ls = linesOf(n);
-      if (!ls.length) return;
-      ls.forEach(function (l) {
-        var low = l.toLowerCase(), sc = 0;
+    T.pages().forEach(function (p) {
+      p.lines.forEach(function (l) {
+        var low = String(l).toLowerCase(), sc = 0;
         words.forEach(function (w) { if (low.indexOf(w) >= 0) sc++; });
-        if (sc > 0) hits.push({ n: n, l: l, sc: sc });
+        if (sc > 0) hits.push({ n: p.n, l: l, sc: sc });
       });
     });
     hits.sort(function (a, b) { return b.sc - a.sc; });
     return hits.slice(0, max || 3);
   }
   function vSolve() {
+    if (!T.doc()) return noDoc();
     var st = solveState();
-    loadPages(S.range(1, Math.min(S.pagesMax(S.state.wizard), 60)));
-    if (st.q && !st.busy) st.local = bestSentences(st.q, 3);
+    var set = T.solveSet();
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
-    h += headPill(1, 'حلّ سؤال', 'من الكتاب');
-    if (!S.state.ai.key) h += noKeyLine('الإجابة النموذجية');
+    h += headPill(1, 'حلّ سؤال', set.length ? S.ar(set.length) + ' سؤال' : '');
+    if (!S.state.ai.key) h += noKeyLine('الإجابة بالعربي');
 
-    h += '<div class="om-solve-box">' +
-      '<textarea id="om-solve-input" rows="4" dir="auto" data-bind="solveq" placeholder="اكتب السؤال هنا…">' + esc(st.q) + '</textarea>' +
-      '<div class="om-solve-chips">' +
-      ['What is body temperature?', 'When is the oral route not allowed?', 'How do you convert Celsius to Fahrenheit?'].map(function (q) {
-        return '<button class="om-sugg-b" data-a="solve-pick" data-v="' + esc(q) + '">' + ltr(esc(q)) + '</button>';
-      }).join('') + '</div></div>';
-
-    if (st.local && st.local.length) {
-      h += '<div class="om-sum-card"><div class="om-sum-h">' + ic('book') + '<b>من كتابك</b></div>';
-      st.local.forEach(function (x) {
-        h += '<div class="om-sum-row"><div class="om-sum-n">' + ltr(S.ar(x.n)) + '</div>' +
-          '<div class="om-sum-t"><span>' + ltr(esc(x.l)) + '</span></div></div>';
-      });
-      h += '<div class="om-sum-src">' + ic('page') + '<span>الإجابة من صفحة ' + S.ar(st.local[0].n) + '</span></div></div>';
+    if (!set.length) {
+      h += '<div class="om-hub-empty">' + ic('alert') + '<span>كتابك مفيهوش جمل تعريف كفاية أصنع منها سؤال. الزق نص فيه شرح أكتر.</span></div>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
     }
+
+    h += '<div class="om-hub-sec" style="margin-top:0">أسئلة من كتابك</div><div style="display:flex;flex-wrap:wrap;gap:8px">';
+    set.forEach(function (x) {
+      h += '<button class="om-sugg-b' + (st.term === x.term ? ' on' : '') + '" data-a="solve-pick" data-v="' + esc(x.term) + '">' +
+        ltr(esc(x.term)) + '<i>صفحة ' + S.ar(x.page) + '</i></button>';
+    });
+    h += '</div>';
+
+    if (st.term) {
+      var cur = null;
+      set.forEach(function (x) { if (x.term === st.term) cur = x; });
+      if (cur) {
+        h += '<div class="om-q-card" style="margin-top:14px"><span class="om-q-tag">سؤال مقالي</span>' +
+          '<div class="om-q-text">' + esc(cur.q) + '</div></div>';
+        h += '<textarea id="om-ans-input" rows="4" dir="auto" data-bind="solveans" placeholder="اكتب إجابتك الأول…" style="margin-top:12px;width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--ink);font-size:13px;line-height:1.7;resize:vertical">' + esc(st.my || '') + '</textarea>';
+        if (st.answer) {
+          h += '<div class="om-sum-card" style="margin-top:12px"><div class="om-sum-h">' + ic('check') + '<b>الإجابة النموذجية من كتابك</b></div>';
+          st.answer.forEach(function (s2) {
+            h += '<div class="om-sum-row"><div class="om-sum-n">' + ltr(S.ar(cur.page)) + '</div>' +
+              '<div class="om-sum-t"><span>' + ltr(esc(s2)) + '</span></div></div>';
+          });
+          h += '<div class="om-sum-src">' + ic('page') + '<span>من صفحة ' + S.ar(cur.page) + ' — قارنها بإجابتك</span></div></div>';
+        }
+      }
+    }
+
     if (st.text) {
-      h += '<div class="om-ai-card"><div class="om-ai-h">' + ic('spark') + '<b>إجابة نموذجية</b></div>' +
-        '<p class="om-ai-t">' + esc(st.text) + '</p>' +
-        (st.page ? '<div class="om-ai-src">' + ic('page') + 'من صفحة ' + S.ar(st.page) + '</div>' : '') + '</div>';
+      h += '<div class="om-ai-card"><div class="om-ai-h">' + ic('spark') + '<b>إجابة بالذكاء</b></div>' +
+        '<p class="om-ai-t">' + esc(st.text) + '</p></div>';
     }
     if (st.busy) h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span></div>';
     if (st.err) h += '<div class="om-note om-note--err">' + ic('alert') + '<span>' + esc(st.err) + '</span></div>';
 
     h += '<div class="om-gap-l"></div></div></div>';
-    h += '<div class="om-bar"><button class="om-btn om-btn--ghost om-btn--flat" data-a="solve-ai">' + ic('spark') + 'إجابة بالذكاء</button>' +
-      '<button class="om-btn" data-a="solve-go">' + ic('book') + 'دوّر في الكتاب</button></div>';
+    if (st.term) {
+      h += '<div class="om-bar">' +
+        '<button class="om-btn om-btn--ghost om-btn--flat" data-a="solve-ai">' + ic('spark') + 'إجابة بالذكاء</button>' +
+        '<button class="om-btn" data-a="solve-reveal">' + ic('check') + 'شوف الإجابة النموذجية</button></div>';
+    }
     return h;
   }
 
@@ -2723,30 +2427,12 @@ window.OMUI = (function () {
     if (!S.state.flash) S.state.flash = { i: 0, flip: false, right: 0, wrong: 0, again: [], only: [] };
     return S.state.flash;
   }
-  function buildDeck() {
-    var pages = S.selectedPages(S.state.wizard);
-    if (!pages.length) pages = S.range(1, Math.min(8, S.pagesMax(S.state.wizard)));
-    var cards = [];
-    pages.forEach(function (n) {
-      linesOf(n).forEach(function (line) {
-        var m = /^(.{3,52}?)\s+(is|are|means|refers to|is defined as|is called)\s+(.{6,})$/i.exec(line);
-        if (!m) return;
-        var term = m[1].replace(/^(the|a|an)\s+/i, '').trim();
-        if (term.split(' ').length > 6) return;
-        cards.push({ term: term, def: line, page: n });
-      });
-    });
-    return cards;
-  }
+  function buildDeck() { return T.buildDeck(); }
   function vFlash() {
+    if (!T.doc()) return noDoc();
     var f = flashState();
-    var pages = S.selectedPages(S.state.wizard);
-    if (!pages.length) pages = S.range(1, Math.min(8, S.pagesMax(S.state.wizard)));
-    loadPages(pages);
     var deck = buildDeck();
-    if (f.only && f.only.length) {
-      deck = deck.filter(function (c) { return f.only.indexOf(c.term) >= 0; });
-    }
+    if (f.only && f.only.length) deck = deck.filter(function (c) { return f.only.indexOf(c.front) >= 0; });
     lastDeck = deck;
     var total = deck.length;
     if (f.i > total) f.i = total;
@@ -2755,9 +2441,7 @@ window.OMUI = (function () {
     h += headPill(1, 'فلاش كاردز', total ? ltr(S.ar(Math.min(f.i + 1, total)) + ' / ' + S.ar(total)) : '');
 
     if (!total) {
-      h += '<div class="om-hub-empty">' + ic('cards') + '<span>' +
-        (isPdf() && loadingPages() ? 'بجهز الكروت من صفحاتك…' : 'مفيش كروت من الصفحات دي. اختار صفحات تانية من الخطة.') +
-        '</span></div>';
+      h += '<div class="om-hub-empty">' + ic('cards') + '<span>مفيش مصطلحات من كتابك لسه. الكروت بتتصنع من جمل التعريف اللي في النص.</span></div>';
       h += '<div class="om-gap-l"></div></div></div>';
       return h;
     }
@@ -2776,8 +2460,8 @@ window.OMUI = (function () {
     var c = deck[f.i];
     h += '<div class="om-flash-bar"><div class="om-flash-fill" style="width:' + Math.round((f.i / total) * 100) + '%"></div></div>';
     h += '<button class="om-flash' + (f.flip ? ' om-flash--back' : '') + '" data-a="flash-flip">' +
-      '<span class="om-flash-k">' + (f.flip ? 'المعنى' : 'المصطلح') + '</span>' +
-      '<span class="om-flash-t">' + ltr(esc(f.flip ? c.def : c.term)) + '</span>' +
+      '<span class="om-flash-k">' + (f.flip ? 'المعنى من كتابك' : 'المصطلح') + '</span>' +
+      '<span class="om-flash-t">' + ltr(esc(f.flip ? c.back : c.front)) + '</span>' +
       '<span class="om-flash-h">' + (f.flip ? 'صفحة ' + S.ar(c.page) : 'اضغط تشوف المعنى') + '</span>' +
       '</button>';
 
@@ -2793,17 +2477,232 @@ window.OMUI = (function () {
     return h;
   }
 
+  /* ================= quiz (generated from his pages) ================= */
+  var quiz = null;
+  function startQuiz(opts) {
+    opts = opts || {};
+    var list = opts.mode === 'page' ? T.buildQuiz(+opts.page, 8) : T.buildQuiz(null, 10);
+    quiz = { list: list, i: 0, chosen: null, checked: false, right: 0, wrong: 0, mode: opts.mode || 'all', page: opts.page || null, done: false };
+    U.nav.page = 'quiz';
+    U.nav.params = {};
+  }
+  function vQuiz() {
+    if (!T.doc()) return noDoc();
+    if (!quiz) startQuiz({ mode: 'all' });
+    var q = quiz;
+    var h = '';
+    if (!q.list.length) {
+      h += '<div class="om-scroll"><div class="om-inner">' + U.topbar('كويز', 'من كتابك') +
+        '<div class="om-hub-empty">' + ic('alert') + '<span>مش لاقي جمل تعريف في النص اللي رفعته، والأسئلة بتتصنع منها. الزق نص فيه شرح أكتر.</span></div>' +
+        '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">' + ic('plus') + 'غيّر الكتاب</button>' +
+        '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+    if (q.done) {
+      var total = q.right + q.wrong;
+      var pct = total ? Math.round((q.right / total) * 100) : 0;
+      h += '<div class="om-scroll"><div class="om-inner">' + U.topbar('نتيجة الكويز', q.mode === 'page' ? 'صفحة ' + S.ar(q.page) : 'من كل صفحاتك');
+      h += '<div class="om-score"><div class="om-score-n">' + U.ltr(S.ar(q.right) + '<span> / ' + S.ar(total) + '</span>') + '</div>' +
+        '<div class="om-score-t">' + U.ltr(S.ar(pct) + '%') + ' صح • ' + esc(pct >= 80 ? 'ممتاز' : pct >= 50 ? 'كويس، كمّل' : 'محتاج مراجعة') + '</div></div>';
+      h += '<div class="om-wrap" style="margin-top:16px"><div class="om-card">' +
+        '<div class="om-leg-r"><span>إجابات صح</span><b style="color:var(--green)">' + S.ar(q.right) + '</b></div>' +
+        '<div class="om-leg-r"><span>إجابات غلط</span><b style="color:var(--red)">' + S.ar(q.wrong) + '</b></div>' +
+        '<div class="om-leg-r"><span>صفحات محتاجة مراجعة</span><b>' + S.ar(S.stats().weakPages.length) + '</b></div>' +
+        '</div><div class="om-gap"></div>' +
+        (S.stats().weakPages.length ? '<div class="om-chips" style="margin-top:12px">' +
+          S.stats().weakPages.slice(0, 6).map(function (n) {
+            return '<span class="om-chip-p">صفحة ' + S.ar(n) + '</span>';
+          }).join('') + '</div>' : '') +
+        '<div class="om-gap"></div><button class="om-btn" data-a="quiz-review">' + ic('chart') + 'شوف نقاط الضعف</button>' +
+        '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="quiz-again">كويز تاني</button>' +
+        '</div></div></div>';
+      return h;
+    }
+
+    var cur = q.list[q.i];
+    h += '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar(q.mode === 'page' ? 'كويز صفحة ' + S.ar(q.page) : 'كويز من كتابك',
+      'سؤال ' + U.ltr(S.ar(q.i + 1) + ' / ' + S.ar(q.list.length)), {
+      htmlSub: true,
+      noBack: true,
+      action: '<button class="om-iconbtn" data-a="quiz-exit" aria-label="خروج">' + ic('close') + '</button>'
+    });
+    h += '<div class="om-q">';
+    h += '<div class="om-track" style="margin-bottom:14px"><div class="om-fill" style="width:' + Math.round((q.i / q.list.length) * 100) + '%"></div></div>';
+    h += '<div class="om-q-card"><span class="om-q-tag">' + U.ltr('Page ' + cur.page) + '</span>' +
+      '<div class="om-q-text">' + ltr(esc(cur.prompt)) + '</div><div class="om-q-opts">';
+    cur.options.forEach(function (o, idx) {
+      var cls = 'om-q-opt';
+      if (q.checked) {
+        if (idx === cur.correct) cls += ' om-q-opt--ok';
+        else if (idx === q.chosen) cls += ' om-q-opt--no';
+      } else if (idx === q.chosen) cls += ' om-q-opt--on';
+      h += '<button class="' + cls + '" data-a="quiz-opt" data-v="' + idx + '"><b>' + 'ABCD'[idx] + '</b><span>' + ltr(esc(o)) + '</span></button>';
+    });
+    h += '</div>';
+    if (q.checked) {
+      h += '<div class="om-why"><b>' + (q.chosen === cur.correct ? 'صح' : 'الغلط هنا') + '</b>' + esc(cur.why) + '</div>';
+    }
+    h += '</div></div></div></div>';
+
+    h += '<div class="om-bar">';
+    if (!q.checked) {
+      h += '<button class="om-btn" data-a="quiz-check"' + (q.chosen == null ? ' disabled' : '') + '>' + ic('check') + 'اتأكد</button>';
+    } else {
+      h += '<button class="om-btn" data-a="quiz-next">' + (q.i + 1 >= q.list.length ? 'خلص الكويز' : 'السؤال اللي بعده') + ic('chev') + '</button>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  /* ================= mind map ================= */
+  var mapSel = null;
+  function vMap() {
+    if (!T.doc()) return noDoc();
+    var m = T.buildMap();
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'خريطة ذهنية', S.ar(m.branches.length) + ' فرع');
+
+    if (!m.branches.length) {
+      h += '<div class="om-hub-empty">' + ic('map') + '<span>لسه مفيش أفكار مترابطة. الخريطة بتتبني من المصطلحات اللي بتتكرر في نصك.</span></div>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    var cx = 170, cy = 158, R = 112;
+    h += '<div class="om-mapwrap"><svg class="om-map" viewBox="0 0 340 320" role="img" aria-label="Mind map">';
+    h += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R + 26) + '" fill="none" stroke="rgba(255,255,255,.05)"/>';
+    var pts = m.branches.map(function (b, i) {
+      var ang = (-90 + i * (360 / m.branches.length)) * Math.PI / 180;
+      return { b: b, x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R, ang: ang };
+    });
+    pts.forEach(function (p) {
+      h += '<path d="M' + cx + ' ' + cy + ' Q' + ((cx + p.x) / 2) + ' ' + ((cy + p.y) / 2 - 14) + ' ' + p.x + ' ' + p.y + '" fill="none" stroke="rgba(245,179,51,.42)" stroke-width="1.4"/>';
+    });
+    pts.forEach(function (p, i) {
+      var on = mapSel === p.b.id;
+      h += '<g class="om-map-n' + (on ? ' on' : '') + '" data-a="map-node" data-v="' + p.b.id + '" style="cursor:pointer">' +
+        '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (on ? 26 : 22) + '" fill="' + (on ? 'rgba(245,179,51,.22)' : 'rgba(255,255,255,.06)') + '" stroke="' + (on ? '#F5B333' : 'rgba(255,255,255,.14)') + '"/>' +
+        '<text direction="ltr" x="' + p.x + '" y="' + (p.y + 3.5) + '" text-anchor="middle" font-size="7.6" fill="' + (on ? '#F5B333' : 'rgba(255,255,255,.82)') + '">' + esc(shortLabel(p.b.t)) + '</text>' +
+        '</g>';
+    });
+    h += '<circle cx="' + cx + '" cy="' + cy + '" r="46" fill="rgba(245,179,51,.14)" stroke="#F5B333"/>' +
+      '<text direction="ltr" x="' + cx + '" y="' + (cy - 2) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#F5B333">' + esc(shortLabel(m.center, 16)) + '</text>' +
+      '<text x="' + cx + '" y="' + (cy + 12) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.6)">' + S.ar(m.branches.length) + ' فكرة</text>';
+    h += '</svg></div>';
+
+    var sel = null;
+    m.branches.forEach(function (b) { if (b.id === mapSel) sel = b; });
+    if (!sel) {
+      h += '<p class="om-hint" style="text-align:center;margin:10px 0 0">اضغط على أي فرع تشوف اللي تحته.</p>';
+    } else {
+      h += '<div class="om-sum-card" style="margin-top:12px"><div class="om-sum-h">' + ic('map') + '<b>' + ltr(esc(sel.t)) + '</b>' +
+        '<span class="om-chip-p">صفحة ' + S.ar(sel.page) + '</span></div>';
+      if (sel.def) h += '<p class="om-hint" style="direction:ltr;text-align:left;margin:8px 0 0">' + esc(sel.def) + '</p>';
+      sel.kids.forEach(function (k) {
+        h += '<div class="om-sum-row"><div class="om-sum-n">' + ic('chev') + '</div><div class="om-sum-t"><span>' + ltr(esc(k)) + '</span></div></div>';
+      });
+      h += '<div class="om-sum-src">' + ic('page') + '<span>من صفحة ' + S.ar(sel.page) + '</span></div></div>';
+      h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost om-btn--sm" data-a="map-node" data-v="">اقفل الفرع</button>';
+    }
+
+    h += '<div class="om-hub-sec">الفروع</div>';
+    m.branches.forEach(function (b, i) {
+      h += '<button class="om-sess" style="grid-template-columns:34px 1fr auto" data-a="map-node" data-v="' + b.id + '">' +
+        '<span class="om-badge" style="width:26px;height:26px;font-size:12px">' + S.ar(i + 1) + '</span>' +
+        '<span class="om-sess-mid"><b style="direction:ltr;text-align:left">' + esc(b.t) + '</b>' +
+        '<span>صفحة ' + S.ar(b.page) + ' • ' + S.ar(b.kids.length) + ' فكرة</span></span>' +
+        '<span class="om-sess-go">' + ic('chev') + '</span></button>';
+    });
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+  function shortLabel(t, n) {
+    var s = String(t || '');
+    n = n || 11;
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  /* ================= weak points ================= */
+  var weakTab = 'priorities';
+  function legRow(label, v) {
+    return '<div class="om-leg-r"><span>' + esc(label) + '</span><b>' + S.ar(v) + '</b></div>';
+  }
+  function vWeak() {
+    if (!T.doc()) return noDoc();
+    var st = S.stats();
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('نقاط الضعف', 'من إجاباتك على كتابك');
+
+    h += '<div class="om-card om-statcard">' +
+      ring(st.pct, 116, 9, null, '<b>' + U.ltr(S.ar(st.pct) + '%') + '</b><span>الحالة</span><em>' + esc(st.trend) + '</em>') +
+      '<div class="om-leg">' +
+      legRow('صح', st.right) + legRow('غلط', st.wrong) + legRow('أسئلة', st.answered) + legRow('صفحات محتاجة مراجعة', st.weakPages.length) +
+      '</div></div>';
+
+    if (!st.answered) {
+      h += '<div class="om-empty" style="margin-top:10px"><div class="om-empty-i">' + ic('target') + '</div>' +
+        '<b>ابدأ كويز من كتابك</b><span>الأسئلة بتتصنع من صفحاتك، وكل غلطة بتتحسب على صفحتها هنا.</span></div>' +
+        '<div class="om-gap"></div><button class="om-btn" data-a="quiz-all">' + ic('play') + 'ابدأ الكويز</button>' +
+        '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    h += '<div class="om-tabs" style="padding:14px 0 4px">' +
+      '<button class="om-tab' + (weakTab === 'priorities' ? ' om-tab--on' : '') + '" data-a="weak-tab" data-v="priorities">الأولويات (' + S.ar(st.weakPages.length) + ')</button>' +
+      '<button class="om-tab' + (weakTab === 'pages' ? ' om-tab--on' : '') + '" data-a="weak-tab" data-v="pages">الصفحات</button></div>';
+
+    if (weakTab === 'priorities') {
+      var list = st.weakPages.slice(0, 8);
+      if (!list.length) {
+        h += '<div class="om-empty" style="margin-top:10px"><div class="om-empty-i">' + ic('check') + '</div>' +
+          '<b>مفيش صفحات ضعيفة</b><span>كل الصفحات اللي جاوبت عليها صح.</span></div>';
+      }
+      list.forEach(function (n, i) {
+        var ps = S.pageStat(n);
+        h += '<div class="om-pcard">';
+        h += '<div class="om-pcard-h"><b>صفحة ' + S.ar(n) + ' • <span style="direction:ltr;display:inline-block">' + esc(shortLabel(titleOf(n), 34)) + '</span></b>' +
+          '<span class="om-wpill">' + S.ar(ps.wrong) + ' غلط</span></div>';
+        h += '<div class="om-pcard-s"><i class="ok">' + S.ar(ps.right) + ' صح</i> • <i class="no">' + S.ar(ps.wrong) + ' غلط</i> • ' + U.ltr(S.ar(ps.pct) + '%') + '</div>';
+        h += '<div class="om-pcard-b">' +
+          '<button class="om-mini" data-a="quiz-page" data-v="' + n + '">' + ic('target') + 'كويز مراجعة</button>' +
+          '<button class="om-mini om-mini--green" data-a="weak-open" data-v="' + n + '">' + ic('page') + 'افتح الصفحة</button>' +
+          '</div></div>';
+      });
+      h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost om-btn--sm" data-a="quiz-all">كويز كامل تاني</button>';
+    } else {
+      Object.keys(S.state.marks).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+        var ps = S.pageStat(n), learned = S.isLearned(n);
+        h += '<div class="om-pcard">';
+        h += '<div class="om-pcard-h"><b>صفحة ' + S.ar(n) + ' • <span style="direction:ltr;display:inline-block">' + esc(shortLabel(titleOf(n), 30)) + '</span></b>' +
+          '<button class="om-link" data-a="page-mistakes" data-v="' + n + '">شوف الأخطاء</button></div>';
+        h += '<div class="om-pcard-s"><i class="ok">' + S.ar(ps.right) + ' صح</i> • <i class="no">' + S.ar(ps.wrong) + ' غلط</i> • ' + U.ltr(S.ar(ps.pct) + '%') + '</div>';
+        h += '<div class="om-pcard-b">' +
+          '<button class="om-mini" data-a="quiz-page" data-v="' + n + '">' + ic('target') + 'اعمل كويز مراجعة</button>' +
+          '<button class="om-mini om-mini--green' + (learned ? ' on' : '') + '" data-a="learn-page" data-v="' + n + '">' + ic('check') + (learned ? 'مفهومة' : 'فهمتها') + '</button>' +
+          '</div></div>';
+      });
+      h += '<div class="om-gap"></div>';
+    }
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
   /* ================= focus session ================= */
   function vFocus() {
     var plan = S.state.plan;
     var t = S.state.timer;
     var s = null;
     if (t && t.mode === 'focus') {
-      s = null;
       for (var i = 0; i < (plan ? plan.sessions.length : 0); i++) if (plan.sessions[i].i === t.sidx) s = plan.sessions[i];
     }
     if (!s) s = planSession();
-    var pages = S.range(s.from, s.to);
+    var max = Math.max(1, T.pageCount());
+    var pages = S.range(Math.max(1, Math.min(s.from, max)), Math.max(1, Math.min(s.to, max)));
     var cur = S.state.focus && S.state.focus.page && pages.indexOf(S.state.focus.page) >= 0 ? S.state.focus.page : pages[0];
     var idx = pages.indexOf(cur);
     var total = t ? t.len * 60 : s.len * 60;
@@ -2812,7 +2711,7 @@ window.OMUI = (function () {
 
     var h = '<div class="om-scroll"><div class="om-inner om-focus">';
     h += headPill(1, 'جلسة تركيز', 'مؤقت');
-    h += '<p class="om-focus-line">إنت بتبني حاجة حلوة' + '</p>';
+    h += '<p class="om-focus-line">إنت بتبني حاجة حلوة</p>';
     h += '<div class="om-timer-ring om-focus-ring">' + ring(pct, 252, 12, null,
       '<div class="om-timer-k">مؤقت المذاكرة</div>' +
       '<div class="om-timer-num" id="om-clock">' + U.clock(remain) + '</div>' +
@@ -2847,7 +2746,7 @@ window.OMUI = (function () {
     h += '<div class="om-succ"><div class="om-succ-card">';
     h += '<div class="om-succ-badge">' + ic('check') + '</div>';
     h += '<h2 class="om-succ-h">خطة صغيرة. بداية كبيرة.</h2>';
-    h += '<p class="om-succ-p">فصلك الجاي بقى مخطط. جلساتك جاهزة، صفحة ورا صفحة.</p>';
+    h += '<p class="om-succ-p">صفحاتك بقت مخطط. جلساتك جاهزة، صفحة ورا صفحة.</p>';
     if (s) {
       h += '<div class="om-succ-nx"><span>أول جلسة</span><b>صفحات ' + pgs(s.from, s.to) + '</b><span>' + esc(S.relDay(s.date)) + ' • ' + ltr(esc(S.fmtClockLatn(s.start))) + '</span></div>';
     }
@@ -2857,12 +2756,21 @@ window.OMUI = (function () {
   }
 
   U.hub = vHub;
+  U.importView = vImport;
   U.lesson = vLesson;
   U.summary = vSummary;
   U.solve = vSolve;
   U.flash = vFlash;
   U.focus = vFocus;
   U.success = vSuccess;
+  U.weak = vWeak;
+  U.map = vMap;
+  U.quizView = vQuiz;
+  U.startQuiz = startQuiz;
+  U.quizState = function () { return quiz; };
+  U.setQuiz = function (q) { quiz = q; };
+  U.mapSel = function (v) { if (v !== undefined) mapSel = v || null; return mapSel; };
+  U.weakTab = function (v) { if (v !== undefined) weakTab = v; return weakTab; };
   U.hubModules = MODULES;
   U.lessonState = lessonState;
   U.sumState = sumState;
@@ -2911,6 +2819,7 @@ window.OMUI = (function () {
     if (p === 'map') return U.map();
     if (p === 'settings') return U.settings();
     if (p === 'hub') return U.hub();
+    if (p === 'import') return U.importView();
     if (p === 'lesson') return U.lesson();
     if (p === 'summary') return U.summary();
     if (p === 'solve') return U.solve();
@@ -2971,19 +2880,60 @@ window.OMUI = (function () {
       w.bookSrc = 'pdf';
       w.pdfName = info.name;
       w.pdfPages = info.pages;
-      w.from = 1;
-      w.to = info.pages;
-      w.unlearned = false;
-      S.state.ui.busy = '';
-      S.save();
-      render(true);
-      scrollToStep(w.step);
+      var all = S.range(1, info.pages);
+      return window.OMP.pageTexts(all).then(function (res) {
+        var pages = (res || []).map(function (p) {
+          return { n: p.n, lines: (p.lines || []).filter(function (l) { return String(l).trim().length > 1; }) };
+        });
+        setDoc({ name: info.name, src: 'pdf', pages: pages });
+        S.state.ui.busy = '';
+        if (!String(w.title || '').trim()) w.title = 'خطة ' + info.name.replace(/\.pdf$/i, '');
+        S.save();
+        go('hub');
+        return true;
+      });
     })['catch'](function () {
       S.state.ui.busy = '';
       S.state.ui.pdfErr = 'مش قادر أقرأ الملف ده. جرّب PDF تاني (الملفات الممسوحة كصور مش بتنفع).';
       S.save();
       render(true);
     });
+  }
+
+  /* ---------------- the uploaded document ---------------- */
+  function setDoc(d) {
+    var lines = 0;
+    (d.pages || []).forEach(function (p) { lines += (p.lines || []).length; });
+    d.lines = lines;
+    S.state.doc = d;
+    var w = S.state.wizard;
+    w.from = 1;
+    w.to = Math.max(1, d.pages.length);
+    w.unlearned = false;
+    S.state.marks = {};
+    S.state.answers = {};
+    S.state.scores = [];
+    S.state.lesson = null;
+    S.state.summary = null;
+    S.state.solve = null;
+    S.state.flash = null;
+    U.setQuiz(null);
+    S.save();
+  }
+
+  function docFromText(text, name) {
+    var raw = String(text || '').replace(/\r/g, '').trim();
+    if (!raw) return null;
+    var blocks = raw.split(/\n\s*\n+/).map(function (b) { return b.trim(); }).filter(Boolean);
+    var pages = [], n = 1;
+    blocks.forEach(function (b) {
+      var ls = b.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+      for (var i = 0; i < ls.length; i += 8) {
+        pages.push({ n: n++, lines: ls.slice(i, i + 8) });
+      }
+    });
+    if (!pages.length) return null;
+    return { name: name || 'النص اللي رفعته', src: 'text', pages: pages };
   }
 
   function navBack() {
@@ -3294,6 +3244,7 @@ window.OMUI = (function () {
         w.step = Math.max(1, w.step - 1);
         S.save(); render(); scrollToStep(w.step); return;
       case 'gen-plan':
+        if (!S.state.doc) { go('import'); return; }
         var plan = S.buildPlan(w);
         if (!plan) return;
         S.state.plan = plan;
@@ -3413,7 +3364,7 @@ window.OMUI = (function () {
         U.setQuiz(null);
         go('weak'); return;
       case 'map-node':
-        U.nav.sheet = { type: 'node', data: { id: v } };
+        U.mapSel(v || null);
         render(true); return;
       case 'node-child':
         var page = 1;
@@ -3446,15 +3397,43 @@ window.OMUI = (function () {
 
       /* ---------- AI workspace ---------- */
       case 'hub-open':
+        if (!S.state.doc) { go('import'); return; }
         var mod = null;
         (U.hubModules || []).forEach(function (m) { if (m.id === v) mod = m; });
         if (!mod) return;
         if (mod.id === 'quiz') { U.startQuiz({ mode: 'all' }); go('quiz'); return; }
         if (mod.id === 'lesson') pushHist('شرح تفصيلي', 'شرح', 0);
         if (mod.id === 'weak') { go('weak'); return; }
+        if (mod.id === 'map') { U.mapSel(null); go('map'); return; }
         S.save();
         go(mod.page);
         return;
+      case 'doc-save':
+        var dt = docFromText(S.state.ui.paste, 'النص اللي رفعته');
+        if (!dt) { S.state.ui.pdfErr = 'النص فاضي. الزق محتوى الأول.'; render(true); return; }
+        setDoc(dt);
+        S.state.ui.pdfErr = '';
+        S.state.ui.paste = '';
+        S.save();
+        go('hub');
+        return;
+      case 'doc-clear':
+        S.state.doc = null;
+        S.state.marks = {}; S.state.answers = {}; S.state.scores = [];
+        S.state.lesson = null; S.state.summary = null; S.state.solve = null; S.state.flash = null;
+        S.state.plan = null;
+        S.state.wizard.bookSrc = 'builtin';
+        S.state.wizard.pdfName = '';
+        S.state.wizard.pdfPages = 0;
+        S.state.wizard.from = 1;
+        S.state.wizard.to = 1;
+        S.state.ui.pdfErr = '';
+        U.setQuiz(null);
+        if (window.OMP) window.OMP.forget();
+        S.save(); render(true); return;
+      case 'weak-open':
+        U.lessonState().page = +v;
+        go('lesson'); return;
       case 'lesson-page':
         var LP = U.lessonState();
         LP.page = +v;
@@ -3538,7 +3517,15 @@ window.OMUI = (function () {
 
       case 'solve-pick':
         var SV0 = U.solveState();
-        SV0.q = v; SV0.text = ''; SV0.page = 0; SV0.local = U.bestSentences(v, 3);
+        SV0.term = v; SV0.text = ''; SV0.page = 0; SV0.answer = null; SV0.my = '';
+        SV0.q = 'اشرح ' + v + ' زي ما الكتاب قاله.';
+        SV0.local = U.bestSentences(v, 3);
+        S.save(); render(true); return;
+      case 'solve-reveal':
+        var SV1 = U.solveState();
+        var set1 = (window.OMT ? window.OMT.solveSet() : []);
+        set1.forEach(function (x) { if (x.term === SV1.term) { SV1.answer = x.answer; SV1.page = x.page; } });
+        if (!SV1.answer) SV1.answer = (SV1.local || []).map(function (x) { return x.l; });
         S.save(); render(true); return;
       case 'solve-go':
         var SV = U.solveState();
@@ -3567,7 +3554,7 @@ window.OMUI = (function () {
         var FW = U.flashState();
         var wd = U.flashDeck() || [];
         FW.wrong++; FW.flip = false;
-        if (wd[FW.i]) FW.again = (FW.again || []).concat([wd[FW.i].term]);
+        if (wd[FW.i]) FW.again = (FW.again || []).concat([wd[FW.i].front || wd[FW.i].term]);
         FW.i++; S.save(); render(); return;
       case 'flash-restart':
         var FS = U.flashState();
@@ -3635,6 +3622,8 @@ window.OMUI = (function () {
     else if (bind === 'sumfrom') { var sm = U.sumState(); var mx3 = S.pagesMax(S.state.wizard); sm.from = Math.max(1, Math.min(mx3, parseInt(el.value, 10) || 1)); if (sm.to < sm.from) sm.to = sm.from; }
     else if (bind === 'sumto') { var sm2 = U.sumState(); var mx4 = S.pagesMax(S.state.wizard); sm2.to = Math.max(1, Math.min(mx4, parseInt(el.value, 10) || 1)); if (sm2.from > sm2.to) sm2.from = sm2.to; }
     else if (bind === 'solveq') { U.solveState().q = el.value; }
+    else if (bind === 'solveans') { U.solveState().my = el.value; }
+    else if (bind === 'docpaste') { S.state.ui.paste = el.value; }
     S.save();
     if (bind === 'title') {
       var btn = app.querySelector('[data-a="wiz-next"]');
