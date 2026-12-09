@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أمنية — خطة مذاكرة</title>
+<meta name="description" content="أمنية: خطة مذاكرة على مقاسك، جلسات بميعاد، شرح من كتابك، ونقاط ضعفك من إجاباتك.">
+<meta name="theme-color" content="#0F1013">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="أمنية">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #0F1013; }
+  #omnia-root { height: 100%; }
+</style>
+</head>
+<body>
+<div id="omnia-root"></div>
+<script src="assets/omnia-app.js" defer></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
