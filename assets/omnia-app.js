@@ -1436,7 +1436,8 @@ window.OMUI = (function () {
     refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
     chev: '<path d="M15 6l-6 6 6 6"/>',
     target2: '<path d="M4 12l6 6L20 6"/>',
-    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>'
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+    cards: '<rect x="3.5" y="7.5" width="12" height="12" rx="2.6"/><path d="M8.5 4.5h9a2 2 0 0 1 2 2v9"/>'
   };
   function ic(name, cls) {
     var d = P[name] || P.spark;
@@ -1548,15 +1549,11 @@ window.OMUI = (function () {
         '<div class="om-pc-btns"><button class="om-btn om-btn--sm" data-a="new-plan">' + ic('spark') + 'اعمل خطة</button></div></div>';
     }
 
-    h += '<div class="om-grid2">';
-    h += '<button class="om-tile" data-a="go" data-to="weak"><span class="om-tile-i">' + ic('chart') + '</span>' +
-      '<b>نقاط الضعف</b><span>' + (st.answered ? S.ar(st.pct) + '% · ' + esc(st.trend) : 'لسه محتاجة كويز') + '</span></button>';
-    h += '<button class="om-tile" data-a="go" data-to="map"><span class="om-tile-i">' + ic('map') + '</span>' +
-      '<b>خريطة الفصل</b><span>Body Temperature</span></button>';
-    h += '<button class="om-tile om-tile--wide" data-a="go" data-to="explain"><span class="om-tile-i">' + ic('bulb') + '</span>' +
-      '<span class="om-tile-t"><b>اسأل عن أي صفحة</b><span>يشرح من كتابك ويقولك الصفحة</span></span>' +
-      '<span class="om-pick-c">' + ic('chev') + '</span></button>';
-    h += '</div>';
+    h += '<button class="om-hubcard" data-a="go" data-to="hub">';
+    h += '<span class="om-hubcard-i">' + ic('spark') + '</span>';
+    h += '<span class="om-hubcard-t"><b>مساحة العمل</b><span>شرح، ملخص، كويز، فلاش كاردز، خريطة، نقاط الضعف</span></span>';
+    h += '<span class="om-pick-c">' + ic('chev') + '</span></button>';
+    h += '<button class="om-linkrow" data-a="go" data-to="explain">' + ic('bulb') + '<span>اسأل عن أي صفحة في الفصل</span>' + ic('chev') + '</button>';
 
     if (!hasKey) {
       h += '<div class="om-note">' + ic('key') + '<span>المساعد الذكي محتاج مفتاح Gemini مجاني. حطه من الإعدادات وهو بيشتغل على جهازك بس.</span></div>';
@@ -1975,7 +1972,7 @@ window.OMUI = (function () {
     h += '</div><div class="om-gap-l"></div></div></div>';
 
     h += '<div class="om-prompt"><div class="om-prompt-f">' +
-      '<textarea id="om-ai-input" rows="1" placeholder="اسأل عن حاجة في الفصل…"></textarea>' +
+      '<textarea id="om-ai-input" rows="1" dir="auto" placeholder="اسأل عن حاجة في الفصل…"></textarea>' +
       '<button class="om-send" data-a="ai-send" aria-label="ابعت">' + ic('send') + '</button>' +
       '</div></div>';
     return h;
@@ -2221,20 +2218,11 @@ window.OMUI = (function () {
     return h;
   }
 
-  /* Asset paths are resolved against the document, not the stylesheet: the
-     wallpaper goes through a CSS custom property read inside styles.css, so a
-     relative url() resolves to assets/assets/... and 404s. */
-  function absURL(p) {
-    if (!p) return p;
-    if (/^(data:|blob:|https?:|file:)/i.test(p)) return p;
-    try { return new URL(p, document.baseURI).href; } catch (e) { return p; }
-  }
-
   function wallURL() {
     if (S.state.ui.wall === 'custom' && S.state.ui.wallSrc) return S.state.ui.wallSrc;
-    if (window.__OMNIA_WALL_URL) return absURL(window.__OMNIA_WALL_URL);
+    if (window.__OMNIA_WALL_URL) return window.__OMNIA_WALL_URL;
     var base = (window.__OMNIA_ASSETS || './assets/');
-    return absURL(base + 'wall-default.jpg');
+    return base + 'wall-default.jpg';
   }
 
   /* ---------------- sheets ---------------- */
@@ -2310,6 +2298,482 @@ window.OMUI = (function () {
   U.weakTab = function (v) { if (v !== undefined) weakTab = v; return weakTab; };
   U.clock = clock;
 })();
+/* أمنية — AI workspace: hub, lesson (interleaved), summary, solve, flashcards, focus, success */
+(function () {
+  'use strict';
+  var S = window.OMS;
+  var OM = S.DATA;
+  var U = window.OMUI;
+  var ic = U.ic, esc = U.esc, ltr = U.ltr, pgs = U.pgs, topbar = U.topbar, ring = U.ring;
+
+  /* ---------------- glossary: chapter terms, Arabic ----------------
+     Only terms that are the book's own vocabulary. Used for the term chips
+     under each book sentence, and as the offline gloss when there is no key. */
+  var GLOSS = [
+    ['body temperature', 'حرارة الجسم'],
+    ['heat produced', 'الحرارة المتولدة'],
+    ['heat lost', 'الحرارة المفقودة'],
+    ['metabolism', 'الأيض'],
+    ['hypothalamus', 'تحت المهاد'],
+    ['thermostat', 'منظم الحرارة'],
+    ['baseline', 'القراءة الأساسية'],
+    ['oral', 'عن طريق الفم'],
+    ['axillary', 'تحت الإبط'],
+    ['rectal', 'عن طريق الشرج'],
+    ['tympanic', 'من الأذن'],
+    ['temporal', 'من الجبهة'],
+    ['pyrexia', 'حمى'],
+    ['fever', 'سخونية'],
+    ['hyperthermia', 'فرط الحرارة'],
+    ['hypothermia', 'انخفاض الحرارة'],
+    ['heat stroke', 'ضربة الشمس'],
+    ['heat exhaustion', 'إجهاد حراري'],
+    ['thermometer', 'ترمومتر'],
+    ['celsius', 'مئوي'],
+    ['fahrenheit', 'فهرنهايت'],
+    ['pulse', 'النبض'],
+    ['respiration', 'التنفس'],
+    ['blood pressure', 'ضغط الدم'],
+    ['vital signs', 'العلامات الحيوية'],
+    ['infection', 'عدوى'],
+    ['inflammation', 'التهاب'],
+    ['dehydration', 'جفاف'],
+    ['shivering', 'الرعشة'],
+    ['sweating', 'العرق'],
+    ['vasodilation', 'توسع الأوعية'],
+    ['vasoconstriction', 'تضيق الأوعية'],
+    ['growth spurt', 'قفزة النمو'],
+    ['growth rate', 'معدل النمو'],
+    ['infantile', 'في سن الرضاعة'],
+    ['juvenile', 'في سن الطفولة'],
+    ['pubertal', 'في سن البلوغ'],
+    ['organism', 'الكائن الحي'],
+    ['sudden increase', 'زيادة مفاجئة'],
+    ['nurse', 'الممرض'],
+    ['patient', 'المريض'],
+    ['measurement', 'القياس'],
+    ['normal range', 'المدى الطبيعي'],
+    ['environment', 'البيئة'],
+    ['exercise', 'المجهود'],
+    ['stress', 'التوتر'],
+    ['hormone', 'هرمون'],
+    ['age', 'العمر']
+  ];
+  function termsIn(line) {
+    var low = String(line).toLowerCase(), out = [];
+    GLOSS.forEach(function (g) { if (low.indexOf(g[0]) >= 0) out.push(g); });
+    return out;
+  }
+  function termChips(line) {
+    var t = termsIn(line);
+    if (!t.length) return '';
+    return '<div class="om-termrow">' + t.map(function (g) {
+      return '<span class="om-term">' + esc(g[1]) + '<i>' + ltr(esc(g[0])) + '</i></span>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------------- shared bits ---------------- */
+  function noKeyLine(what) {
+    if (S.state.ai.key) return '';
+    return '<div class="om-keyline">' + ic('key') + '<span>' + esc(what) + ' محتاج مفتاح Gemini. اللي تحت شغال من كتابك من غير مفتاح.</span>' +
+      '<button class="om-keyline-b" data-a="go" data-to="settings">الإعدادات</button></div>';
+  }
+  function headPill(back, title, chip) {
+    return '<div class="om-less-top">' +
+      '<button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button>' +
+      '<div class="om-less-pill"><b>' + esc(title) + '</b>' + (chip ? '<span>' + chip + '</span>' : '') + '</div></div>';
+  }
+  function planSession() {
+    var p = S.state.plan;
+    var s = p ? S.nextSession(p) : null;
+    if (s) return s;
+    var w = S.state.wizard;
+    var pages = S.selectedPages(w);
+    return { i: 1, from: pages[0] || 1, to: pages[pages.length - 1] || 5, len: 25, gap: 0 };
+  }
+
+  /* ================= hub ================= */
+  var MODULES = [
+    { id: 'lesson', ic: 'bulb', t: 'شرح تفصيلي', d: 'شرح سطر بسطر من كتابك', page: 'lesson' },
+    { id: 'summary', ic: 'layers', t: 'ملخص', d: 'ملخص مرتب بمصادره', page: 'summary' },
+    { id: 'quiz', ic: 'target', t: 'كويز', d: 'أسئلة بتصحيح فوري', page: 'quiz' },
+    { id: 'solve', ic: 'page', t: 'حلّ سؤال', d: 'سؤال مقالي وإجابة نموذجية', page: 'solve' },
+    { id: 'flash', ic: 'cards', t: 'فلاش كاردز', d: 'كروت جاهزة للحفظ', page: 'flash' },
+    { id: 'map', ic: 'map', t: 'خريطة ذهنية', d: 'حوّل كتابك لأفكار مترابطة', page: 'map' },
+    { id: 'weak', ic: 'chart', t: 'نقاط الضعف', d: 'حلّل أخطاءك الأخيرة', page: 'weak' }
+  ];
+
+  function vHub() {
+    var plan = S.state.plan;
+    var ps = plan ? S.planStats(plan) : null;
+    var g = S.state.growth || { sessions: 0 };
+    var hist = S.state.hist || [];
+    var h = '';
+
+    h += '<div class="om-scroll"><div class="om-inner om-hub">';
+    h += '<div class="om-hub-top"><div class="om-hub-brand"><span class="om-mark">' + ic('moon') + '</span>' +
+      '<div><b>مساحة العمل</b><span>كل حاجة من كتابك في مكان واحد</span></div></div>' +
+      '<div class="om-hub-acts">' +
+      '<button class="om-iconbtn" data-a="go" data-to="settings" aria-label="الإعدادات">' + ic('gear') + '</button>' +
+      '<button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button></div></div>';
+
+    /* growth track */
+    h += '<div class="om-growth">';
+    h += '<div class="om-growth-h"><span class="om-growth-k">مسار النمو</span>' +
+      '<span class="om-growth-n">' + ltr(S.ar(g.sessions)) + ' <i>جلسة</i></span></div>';
+    h += '<div class="om-growth-b"><div class="om-growth-fill" style="width:' + (ps ? ps.pct : 0) + '%"></div></div>';
+    h += '<div class="om-growth-f">' +
+      (ps ? '<span>' + ltr(S.ar(ps.done) + ' / ' + S.ar(ps.total)) + ' جلسة في الخطة</span>' : '<span>لسه مفيش خطة — ابدأ واحدة</span>') +
+      '<button class="om-growth-btn" data-a="focus-open">' + ic('play') + 'جلسة تركيز</button></div>';
+    h += '</div>';
+
+    h += '<h2 class="om-hub-q">إيه اللي تحبه نعمله؟</h2>';
+    h += '<div class="om-mods">';
+    MODULES.forEach(function (m, i) {
+      h += '<button class="om-mod' + (i === 0 ? ' om-mod--on' : '') + '" data-a="hub-open" data-v="' + m.id + '">' +
+        '<span class="om-mod-i">' + ic(m.ic) + '</span>' +
+        '<span class="om-mod-t"><b>' + esc(m.t) + '</b><span>' + esc(m.d) + '</span></span>' +
+        '<span class="om-mod-c">' + ic('chev') + '</span></button>';
+    });
+    h += '</div>';
+
+    h += '<div class="om-hub-sec">الجلسات السابقة</div>';
+    if (!hist.length) {
+      h += '<div class="om-hub-empty">' + ic('clock') + '<span>أول ما تفتح شرح أو تخلص جلسة، هتلاقيها هنا.</span></div>';
+    } else {
+      hist.slice(0, 5).forEach(function (x) {
+        h += '<div class="om-hist"><div class="om-hist-t"><b>' + esc(x.t) + '</b><span>' + esc(x.k) + '</span></div>' +
+          '<div class="om-hist-m">' + ltr(esc(x.d)) + (x.n ? ' • ' + S.ar(x.n) + ' صفحة' : '') + '</div></div>';
+      });
+    }
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ================= lesson: interleaved explanation ================= */
+  function lessonState() {
+    if (!S.state.lesson) S.state.lesson = { page: 0, ai: {}, qa: [], busy: false };
+    return S.state.lesson;
+  }
+
+  function vLesson() {
+    var s = planSession();
+    var pages = S.range(s.from, s.to);
+    var L = lessonState();
+    var pn = L.page && pages.indexOf(L.page) >= 0 ? L.page : pages[0];
+    var pd = S.pageData(pn);
+    var lines = pd ? pd.lines : [];
+    var ai = (L.ai && L.ai[pn]) || null;
+    var h = '';
+
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'شرح تفصيلي', 'جلسة ' + S.ar(s.i));
+    h += '<div class="om-less-from"><span>بتقرأ من صفحة</span> <b>' + ltr(S.ar(pn)) + '</b></div>';
+    h += '<div class="om-less-bar"><div class="om-less-fill" style="width:' + Math.round(((pages.indexOf(pn) + 1) / pages.length) * 100) + '%"></div></div>';
+
+    if (!S.state.ai.key) h += noKeyLine('الشرح بالعربي سطر بسطر');
+
+    h += '<div class="om-less-head">' + ic('page') + '<span>صفحة ' + S.ar(pn) + '</span></div>';
+    h += '<h2 class="om-less-title">' + ltr(esc(pd ? pd.t : 'Page ' + pn)) + '</h2>';
+
+    if (!lines.length) {
+      h += '<div class="om-hub-empty">' + ic('alert') + '<span>مفيش سطور مقروءة من الصفحة دي.</span></div>';
+    }
+
+    lines.forEach(function (line, i) {
+      var gl = ai ? ai[String(i)] : '';
+      h += '<div class="om-less-b">' +
+        '<p class="om-less-en">' + ltr(esc(line)) + '</p>' +
+        (gl ? '<p class="om-less-ar">' + esc(gl) + '</p>' : termChips(line)) +
+        '</div>';
+    });
+
+    if (L.busy) h += '<div class="om-less-b"><span class="om-typing"><i></i><i></i><i></i></span></div>';
+    if (S.state.ai.key && !ai) {
+      h += '<button class="om-btn om-btn--ghost om-btn--sm" data-a="lesson-ai">' + ic('spark') + 'اشرح الصفحة دي بالعربي</button>';
+    }
+
+    (L.qa || []).forEach(function (x) {
+      h += '<div class="om-less-qa"><b>' + esc(x.q) + '</b><p>' + esc(x.a) + '</p></div>';
+    });
+
+    h += '<div class="om-chips">';
+    pages.forEach(function (n) {
+      h += '<button class="om-chip-p' + (n === pn ? ' on' : '') + '" data-a="lesson-page" data-v="' + n + '">صفحة ' + S.ar(n) + '</button>';
+    });
+    h += '</div>';
+    h += '<div class="om-gap-l"></div></div></div>';
+
+    /* jump pill + composer */
+    h += '<button class="om-jump" data-a="lesson-jump">' + ic('up') + 'نزّل لآخر حاجة</button>';
+    h += '<div class="om-prompt"><div class="om-prompt-f">' +
+      '<textarea id="om-less-input" rows="1" dir="auto" placeholder="اسأل عن الشرح…"></textarea>' +
+      '<button class="om-send" data-a="lesson-ask" aria-label="ابعت">' + ic('plus') + '</button>' +
+      '</div></div>';
+    return h;
+  }
+
+  /* ================= summary ================= */
+  function sumState() {
+    if (!S.state.summary) {
+      var s = planSession();
+      S.state.summary = { from: s.from, to: s.to, text: '', page: 0, busy: false, err: '' };
+    }
+    return S.state.summary;
+  }
+  function localSummary(from, to) {
+    var out = [];
+    S.range(from, to).forEach(function (n) {
+      var pd = S.pageData(n);
+      if (!pd) return;
+      out.push({ n: n, t: pd.t, lines: pd.lines.slice(0, 2) });
+    });
+    return out;
+  }
+  function vSummary() {
+    var st = sumState();
+    var rows = localSummary(st.from, st.to);
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'ملخص', S.ar(rows.length) + ' صفحة');
+    if (!S.state.ai.key) h += noKeyLine('الملخص المكتوب');
+
+    h += '<div class="om-range">' +
+      '<label class="om-range-f"><span>من صفحة</span><input type="number" min="1" max="' + S.pagesMax(S.state.wizard) + '" value="' + st.from + '" data-bind="sumfrom"></label>' +
+      '<label class="om-range-f"><span>لـ صفحة</span><input type="number" min="1" max="' + S.pagesMax(S.state.wizard) + '" value="' + st.to + '" data-bind="sumto"></label>' +
+      '</div>';
+
+    h += '<div class="om-sum-card">';
+    h += '<div class="om-sum-h">' + ic('layers') + '<b>ملخص الصفحات</b></div>';
+    rows.forEach(function (r) {
+      h += '<div class="om-sum-row"><div class="om-sum-n">' + ltr(S.ar(r.n)) + '</div>' +
+        '<div class="om-sum-t"><b>' + ltr(esc(r.t)) + '</b>' +
+        r.lines.map(function (l) { return '<span>' + ltr(esc(l)) + '</span>'; }).join('') + '</div></div>';
+    });
+    if (!rows.length) h += '<p class="om-hint">اختار صفحات فيها محتوى.</p>';
+    h += '<div class="om-sum-src">' + ic('book') + '<span>المصادر: ' + rows.map(function (r) { return 'صفحة ' + S.ar(r.n); }).join(' • ') + '</span></div>';
+    h += '</div>';
+
+    if (st.text) {
+      h += '<div class="om-ai-card"><div class="om-ai-h">' + ic('spark') + '<b>ملخص مكتوب</b></div>' +
+        '<p class="om-ai-t">' + esc(st.text) + '</p>' +
+        (st.page ? '<div class="om-ai-src">' + ic('page') + 'من صفحة ' + S.ar(st.page) + '</div>' : '') + '</div>';
+    }
+    if (st.busy) h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span></div>';
+    if (st.err) h += '<div class="om-note om-note--err">' + ic('alert') + '<span>' + esc(st.err) + '</span></div>';
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += '<div class="om-bar"><button class="om-btn" data-a="sum-ai">' + ic('spark') + 'لخّص بالذكاء الاصطناعي</button></div>';
+    return h;
+  }
+
+  /* ================= solve ================= */
+  function solveState() {
+    if (!S.state.solve) S.state.solve = { q: '', text: '', page: 0, busy: false, err: '', local: null };
+    return S.state.solve;
+  }
+  function bestSentences(q, max) {
+    var words = String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (x) { return x.length > 3; });
+    var hits = [];
+    S.range(1, S.pagesMax(S.state.wizard)).forEach(function (n) {
+      var pd = S.pageData(n);
+      if (!pd) return;
+      pd.lines.forEach(function (l) {
+        var low = l.toLowerCase(), sc = 0;
+        words.forEach(function (w) { if (low.indexOf(w) >= 0) sc++; });
+        if (sc > 0) hits.push({ n: n, l: l, sc: sc });
+      });
+    });
+    hits.sort(function (a, b) { return b.sc - a.sc; });
+    return hits.slice(0, max || 3);
+  }
+  function vSolve() {
+    var st = solveState();
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'حلّ سؤال', 'من الكتاب');
+    if (!S.state.ai.key) h += noKeyLine('الإجابة النموذجية');
+
+    h += '<div class="om-solve-box">' +
+      '<textarea id="om-solve-input" rows="4" dir="auto" data-bind="solveq" placeholder="اكتب السؤال هنا…">' + esc(st.q) + '</textarea>' +
+      '<div class="om-solve-chips">' +
+      ['What is body temperature?', 'When is the oral route not allowed?', 'How do you convert Celsius to Fahrenheit?'].map(function (q) {
+        return '<button class="om-sugg-b" data-a="solve-pick" data-v="' + esc(q) + '">' + ltr(esc(q)) + '</button>';
+      }).join('') + '</div></div>';
+
+    if (st.local && st.local.length) {
+      h += '<div class="om-sum-card"><div class="om-sum-h">' + ic('book') + '<b>من كتابك</b></div>';
+      st.local.forEach(function (x) {
+        h += '<div class="om-sum-row"><div class="om-sum-n">' + ltr(S.ar(x.n)) + '</div>' +
+          '<div class="om-sum-t"><span>' + ltr(esc(x.l)) + '</span></div></div>';
+      });
+      h += '<div class="om-sum-src">' + ic('page') + '<span>الإجابة من صفحة ' + S.ar(st.local[0].n) + '</span></div></div>';
+    }
+    if (st.text) {
+      h += '<div class="om-ai-card"><div class="om-ai-h">' + ic('spark') + '<b>إجابة نموذجية</b></div>' +
+        '<p class="om-ai-t">' + esc(st.text) + '</p>' +
+        (st.page ? '<div class="om-ai-src">' + ic('page') + 'من صفحة ' + S.ar(st.page) + '</div>' : '') + '</div>';
+    }
+    if (st.busy) h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span></div>';
+    if (st.err) h += '<div class="om-note om-note--err">' + ic('alert') + '<span>' + esc(st.err) + '</span></div>';
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += '<div class="om-bar"><button class="om-btn om-btn--ghost om-btn--flat" data-a="solve-ai">' + ic('spark') + 'إجابة بالذكاء</button>' +
+      '<button class="om-btn" data-a="solve-go">' + ic('book') + 'دوّر في الكتاب</button></div>';
+    return h;
+  }
+
+  /* ================= flashcards ================= */
+  function flashState() {
+    if (!S.state.flash) S.state.flash = { deck: null, i: 0, flip: false, right: 0, wrong: 0, again: [], src: '' };
+    return S.state.flash;
+  }
+  function buildDeck() {
+    var pages = S.selectedPages(S.state.wizard);
+    if (!pages.length) pages = S.range(1, Math.min(8, S.pagesMax(S.state.wizard)));
+    var cards = [];
+    pages.forEach(function (n) {
+      var pd = S.pageData(n);
+      if (!pd) return;
+      pd.lines.forEach(function (line) {
+        var m = /^(.{3,52}?)\s+(is|are|means|refers to|is defined as|is called)\s+(.{6,})$/i.exec(line);
+        if (!m) return;
+        var term = m[1].replace(/^(the|a|an)\s+/i, '').trim();
+        if (term.split(' ').length > 6) return;
+        cards.push({ term: term, def: line, page: n });
+      });
+    });
+    return cards;
+  }
+  function vFlash() {
+    var f = flashState();
+    if (!f.deck) {
+      f.deck = buildDeck();
+      f.i = 0; f.flip = false; f.right = 0; f.wrong = 0; f.again = [];
+      S.save();
+    }
+    var deck = f.deck;
+    var total = deck.length;
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'فلاش كاردز', total ? ltr(S.ar(Math.min(f.i + 1, total)) + ' / ' + S.ar(total)) : '');
+
+    if (!total) {
+      h += '<div class="om-hub-empty">' + ic('cards') + '<span>مفيش كروت من الصفحات دي. اختار صفحات تانية من الخطة.</span></div>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    if (f.i >= total) {
+      var pct = Math.round((f.right / Math.max(1, f.right + f.wrong)) * 100);
+      h += '<div class="om-flash-done">' + ring(pct, 128, 9, null,
+        '<b>' + U.ltr(S.ar(pct) + '%') + '</b><span>حفظت</span>') +
+        '<h2>خلصت الكروت</h2>' +
+        '<p class="om-hint">عرفت ' + S.ar(f.right) + ' • رجّعت ' + S.ar(f.wrong) + '</p></div>';
+      h += '<button class="om-btn" data-a="flash-restart">' + ic('refresh') + 'لفّة تانية' + (f.again.length ? ' على اللي رجّعته' : '') + '</button>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    var c = deck[f.i];
+    h += '<div class="om-flash-bar"><div class="om-flash-fill" style="width:' + Math.round((f.i / total) * 100) + '%"></div></div>';
+    h += '<button class="om-flash' + (f.flip ? ' om-flash--back' : '') + '" data-a="flash-flip">' +
+      '<span class="om-flash-k">' + (f.flip ? 'المعنى' : 'المصطلح') + '</span>' +
+      '<span class="om-flash-t">' + ltr(esc(f.flip ? c.def : c.term)) + '</span>' +
+      '<span class="om-flash-h">' + (f.flip ? 'صفحة ' + S.ar(c.page) : 'اضغط تشوف المعنى') + '</span>' +
+      '</button>';
+
+    h += '<div class="om-gap"></div>';
+    if (f.flip) {
+      h += '<div class="om-flash-btns">' +
+        '<button class="om-btn om-btn--ghost om-btn--flat" data-a="flash-wrong">' + ic('refresh') + 'رجّعه تاني</button>' +
+        '<button class="om-btn" data-a="flash-right">' + ic('check') + 'عرفتها</button></div>';
+    } else {
+      h += '<button class="om-btn" data-a="flash-flip">' + ic('refresh') + 'اقلب الكارت</button>';
+    }
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ================= focus session ================= */
+  function vFocus() {
+    var plan = S.state.plan;
+    var t = S.state.timer;
+    var s = null;
+    if (t && t.mode === 'focus') {
+      s = null;
+      for (var i = 0; i < (plan ? plan.sessions.length : 0); i++) if (plan.sessions[i].i === t.sidx) s = plan.sessions[i];
+    }
+    if (!s) s = planSession();
+    var pages = S.range(s.from, s.to);
+    var cur = S.state.focus && S.state.focus.page && pages.indexOf(S.state.focus.page) >= 0 ? S.state.focus.page : pages[0];
+    var idx = pages.indexOf(cur);
+    var total = t ? t.len * 60 : s.len * 60;
+    var remain = t ? (t.paused ? Math.round(t.remain / 1000) : Math.max(0, Math.round((t.endAt - Date.now()) / 1000))) : total;
+    var pct = Math.max(0, Math.min(100, ((total - remain) / total) * 100));
+
+    var h = '<div class="om-scroll"><div class="om-inner om-focus">';
+    h += headPill(1, 'جلسة تركيز', 'مؤقت');
+    h += '<p class="om-focus-line">إنت بتبني حاجة حلوة' + '</p>';
+    h += '<div class="om-timer-ring om-focus-ring">' + ring(pct, 252, 12, null,
+      '<div class="om-timer-k">مؤقت المذاكرة</div>' +
+      '<div class="om-timer-num" id="om-clock">' + U.clock(remain) + '</div>' +
+      '<div class="om-timer-lbl">' + S.ar(Math.round(pct)) + '%</div>') + '</div>';
+
+    h += '<div class="om-pace">';
+    h += '<div class="om-pace-c om-pace-c--on"><span>الحالية</span><b>صفحة ' + S.ar(cur) + '</b></div>';
+    h += '<div class="om-pace-c"><span>اللي بعدها</span><b>' + (pages[idx + 1] ? 'صفحة ' + S.ar(pages[idx + 1]) : '—') + '</b></div>';
+    h += '<div class="om-pace-c"><span>بعد كده</span><b>' + (pages[idx + 2] ? 'صفحة ' + S.ar(pages[idx + 2]) : 'آخر صفحة') + '</b></div>';
+    h += '</div>';
+
+    h += '<div class="om-focus-prog">التقدم: <b>' + ltr(S.ar(idx + 1) + ' / ' + S.ar(pages.length)) + '</b> صفحة</div>';
+
+    h += '<div class="om-chips">';
+    pages.forEach(function (n) {
+      h += '<button class="om-chip-p' + (n === cur ? ' on' : '') + '" data-a="focus-page" data-v="' + n + '">صفحة ' + S.ar(n) + '</button>';
+    });
+    h += '</div>';
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += '<div class="om-bar">' +
+      '<button class="om-btn om-btn--ghost om-btn--flat" data-a="focus-pause">' + ic(t && !t.paused ? 'pause' : 'play') + (t && !t.paused ? 'وقف مؤقت' : 'ابدأ') + '</button>' +
+      '<button class="om-btn" data-a="focus-finish">' + ic('check') + 'خلّصت الجلسة</button></div>';
+    return h;
+  }
+
+  /* ================= success ================= */
+  function vSuccess() {
+    var plan = S.state.plan;
+    var s = plan ? S.nextSession(plan) : null;
+    var h = plan ? U.plan() : U.home();
+    h += '<div class="om-succ"><div class="om-succ-card">';
+    h += '<div class="om-succ-badge">' + ic('check') + '</div>';
+    h += '<h2 class="om-succ-h">خطة صغيرة. بداية كبيرة.</h2>';
+    h += '<p class="om-succ-p">فصلك الجاي بقى مخطط. جلساتك جاهزة، صفحة ورا صفحة.</p>';
+    if (s) {
+      h += '<div class="om-succ-nx"><span>أول جلسة</span><b>صفحات ' + pgs(s.from, s.to) + '</b><span>' + esc(S.relDay(s.date)) + ' • ' + ltr(esc(S.fmtClockLatn(s.start))) + '</span></div>';
+    }
+    h += '<button class="om-btn" data-a="succ-go">' + ic('play') + 'كمّل</button>';
+    h += '</div></div>';
+    return h;
+  }
+
+  U.hub = vHub;
+  U.lesson = vLesson;
+  U.summary = vSummary;
+  U.solve = vSolve;
+  U.flash = vFlash;
+  U.focus = vFocus;
+  U.success = vSuccess;
+  U.hubModules = MODULES;
+  U.lessonState = lessonState;
+  U.sumState = sumState;
+  U.solveState = solveState;
+  U.flashState = flashState;
+  U.bestSentences = bestSentences;
+  U.localSummary = localSummary;
+  U.planSession = planSession;
+})();
 /* أمنية — app shell, router and events */
 (function () {
   'use strict';
@@ -2333,10 +2797,6 @@ window.OMUI = (function () {
     }
     app.classList.add('om-app--wall');
     var url = ui.wall === 'custom' && ui.wallSrc ? ui.wallSrc : (window.__OMNIA_WALL_URL || ((window.__OMNIA_ASSETS || './assets/') + 'wall-default.webp'));
-    /* absolute, because this value is used inside styles.css */
-    if (url && !/^(data:|blob:|https?:|file:)/i.test(url)) {
-      try { url = new URL(url, document.baseURI).href; } catch (e) {}
-    }
     app.style.setProperty('--wall-img', 'url("' + url + '")');
   }
 
@@ -2351,6 +2811,13 @@ window.OMUI = (function () {
     if (p === 'quiz') return U.quizView();
     if (p === 'map') return U.map();
     if (p === 'settings') return U.settings();
+    if (p === 'hub') return U.hub();
+    if (p === 'lesson') return U.lesson();
+    if (p === 'summary') return U.summary();
+    if (p === 'solve') return U.solve();
+    if (p === 'flash') return U.flash();
+    if (p === 'focus') return U.focus();
+    if (p === 'success') return U.success();
     return U.home();
   }
 
@@ -2461,7 +2928,29 @@ window.OMUI = (function () {
     s.done = true;
     s.doneAt = new Date().toISOString();
     S.state.timer = null;
+    S.state.growth = S.state.growth || { sessions: 0 };
+    S.state.growth.sessions = (S.state.growth.sessions || 0) + 1;
+    pushHist('جلسة ' + s.i, 'تركيز', Math.max(1, (s.to - s.from + 1)));
     S.save();
+  }
+
+  function pushHist(t, k, n) {
+    var e = { t: t, k: k, n: n || 0, d: S.fmtDateShort(S.todayISO()) };
+    S.state.hist = (S.state.hist || []).concat([e]).slice(-12);
+  }
+
+  /* one shared path for the workspace modules that call the model */
+  function aiRun(text, pagesFn, onDone, onErr) {
+    Promise.resolve(typeof pagesFn === 'function' ? pagesFn() : pagesFn).then(function (list) {
+      return S.askGemini(text, list);
+    }).then(function (raw) {
+      onDone(S.splitPage(raw));
+    })['catch'](function (e) {
+      var msg = e && e.message ? e.message : 'حصلت مشكلة';
+      if (msg === 'nokey') msg = 'محتاج مفتاح Gemini الأول.';
+      else if (msg === 'empty') msg = 'مفيش إجابة رجعت. جرب تاني.';
+      onErr(msg);
+    });
   }
 
   function nextAfter(i) {
@@ -2478,7 +2967,7 @@ window.OMUI = (function () {
     var t = S.state.timer;
     if (!t || t.paused) return;
     var remain = Math.round((t.endAt - Date.now()) / 1000);
-    if (U.nav.page === 'timer') {
+    if (U.nav.page === 'timer' || U.nav.page === 'focus') {
       var el = app && app.querySelector('#om-clock');
       if (el) el.textContent = U.clock(Math.max(0, remain));
       var circle = app && app.querySelector('.om-timer-ring svg circle:last-child');
@@ -2712,7 +3201,7 @@ window.OMUI = (function () {
         S.state.timer = null;
         S.save();
         history = [];
-        go('plan');
+        go('success');
         return;
       case 'start-session':
         startSession(+v);
@@ -2854,6 +3343,166 @@ window.OMUI = (function () {
       case 'reset-quiz':
         S.resetQuiz();
         render(true); return;
+
+      /* ---------- AI workspace ---------- */
+      case 'hub-open':
+        var mod = null;
+        (U.hubModules || []).forEach(function (m) { if (m.id === v) mod = m; });
+        if (!mod) return;
+        if (mod.id === 'quiz') { U.startQuiz({ mode: 'all' }); go('quiz'); return; }
+        if (mod.id === 'lesson') pushHist('شرح تفصيلي', 'شرح', 0);
+        if (mod.id === 'weak') { go('weak'); return; }
+        S.save();
+        go(mod.page);
+        return;
+      case 'lesson-page':
+        var LP = U.lessonState();
+        LP.page = +v;
+        S.save(); render(true); return;
+      case 'lesson-jump':
+        var scj = app.querySelector('.om-scroll');
+        if (scj) scj.scrollTop = scj.scrollHeight;
+        return;
+      case 'lesson-ai':
+        var LA = U.lessonState();
+        var lpn = LA.page || U.planSession().from;
+        var lpd = S.pageData(lpn);
+        if (!lpd) return;
+        if (!S.state.ai.key) { S.state.ai.key = ''; return; }
+        LA.busy = true; S.save(); render(true);
+        aiRun('دي سطور صفحة من كتاب محمد. اشرح كل سطر بالعربي المصري في سطر واحد قصير وواضح. ' +
+          'رجّع كل سطر في سطر لوحده بالشكل ده بالظبط: ENGLISH ||| الشرح بالعربي. من غير أي كلام زيادة.\n\n' +
+          lpd.lines.map(function (l) { return l; }).join('\n'),
+          [lpd],
+          function (out) {
+            var map = {};
+            String(out.text || '').split('\n').forEach(function (ln) {
+              var parts = ln.split('|||');
+              if (parts.length < 2) return;
+              var en = parts[0].replace(/^[-*\d.\s]+/, '').trim().toLowerCase();
+              var ar = parts.slice(1).join('|||').trim();
+              if (!en || !ar) return;
+              for (var k = 0; k < lpd.lines.length; k++) {
+                var src = lpd.lines[k].toLowerCase();
+                if (src.indexOf(en.slice(0, 24)) >= 0 || en.indexOf(src.slice(0, 24)) >= 0) { map[String(k)] = ar; break; }
+              }
+            });
+            LA.ai = LA.ai || {};
+            LA.ai[lpn] = map;
+            LA.busy = false;
+            S.save(); render();
+          },
+          function (msg) { LA.busy = false; S.save(); render(); }
+        );
+        return;
+      case 'lesson-ask':
+        var li = app.querySelector('#om-less-input');
+        var lq = li ? li.value.trim() : '';
+        if (!lq) return;
+        if (li) li.value = '';
+        var LQ = U.lessonState();
+        if (!S.state.ai.key) {
+          LQ.qa = (LQ.qa || []).concat([{ q: lq, a: 'محتاج مفتاح Gemini عشان أجاوب على أسئلتك. حطه من الإعدادات.' }]);
+          S.save(); render(); return;
+        }
+        LQ.busy = true; S.save(); render();
+        aiRun(lq, S.relevantPages(lq, 3), function (out) {
+          LQ.busy = false;
+          LQ.qa = (LQ.qa || []).concat([{ q: lq, a: out.text + (out.page ? ' (صفحة ' + out.page + ')' : '') }]);
+          S.save(); render();
+        }, function (msg) {
+          LQ.busy = false;
+          LQ.qa = (LQ.qa || []).concat([{ q: lq, a: msg }]);
+          S.save(); render();
+        });
+        return;
+
+      case 'sum-go':
+        var SU = U.sumState();
+        SU.err = ''; SU.text = ''; SU.page = 0;
+        S.save(); render(true); return;
+      case 'sum-ai':
+        var SA = U.sumState();
+        if (!S.state.ai.key) {
+          SA.err = 'للملخص المكتوب محتاج مفتاح Gemini — حطه من الإعدادات.';
+          S.save(); render(true); return;
+        }
+        var sPages = S.range(SA.from, SA.to).map(function (n) { return S.pageData(n); }).filter(Boolean);
+        if (!sPages.length) return;
+        SA.busy = true; SA.err = ''; S.save(); render(true);
+        aiRun('لخص الصفحات دي في 5 نقط قصيرة بالعربي المصري، وفي آخر سطر اكتب رقم الصفحة اللي الكلام منها بالشكل: صفحة N',
+          sPages,
+          function (out) { SA.busy = false; SA.text = out.text; SA.page = out.page; S.save(); render(); },
+          function (msg) { SA.busy = false; SA.err = msg; S.save(); render(); });
+        return;
+
+      case 'solve-pick':
+        var SV0 = U.solveState();
+        SV0.q = v; SV0.text = ''; SV0.page = 0; SV0.local = U.bestSentences(v, 3);
+        S.save(); render(true); return;
+      case 'solve-go':
+        var SV = U.solveState();
+        SV.local = U.bestSentences(SV.q, 3);
+        SV.err = SV.local.length ? '' : 'مفيش حاجة في الكتاب بتجاوب على السؤال ده. جرّب صيغة تانية.';
+        S.save(); render(true); return;
+      case 'solve-ai':
+        var SA2 = U.solveState();
+        if (!S.state.ai.key || !String(SA2.q || '').trim()) return;
+        var qPages = S.relevantPages(SA2.q, 4);
+        if (!qPages.length) qPages = S.range(1, Math.min(4, S.pagesMax(S.state.wizard))).map(function (n) { return S.pageData(n); }).filter(Boolean);
+        SA2.busy = true; SA2.err = ''; S.save(); render(true);
+        aiRun('جاوب على سؤال محمد من الصفحات دي بإجابة نموذجية قصيرة (٤ سطور كتير)، بالعربي المصري، وفي آخر سطر اكتب رقم الصفحة: صفحة N',
+          qPages,
+          function (out) { SA2.busy = false; SA2.text = out.text; SA2.page = out.page; S.save(); render(); },
+          function (msg) { SA2.busy = false; SA2.err = msg; S.save(); render(); });
+        return;
+
+      case 'flash-flip':
+        var FF = U.flashState();
+        FF.flip = !FF.flip; S.save(); render(true); return;
+      case 'flash-right':
+        var FR = U.flashState();
+        FR.right++; FR.flip = false; FR.i++; S.save(); render(); return;
+      case 'flash-wrong':
+        var FW = U.flashState();
+        FW.wrong++; FW.flip = false;
+        FW.again = (FW.again || []).concat([FW.deck[FW.i]]);
+        FW.i++; S.save(); render(); return;
+      case 'flash-restart':
+        var FS = U.flashState();
+        if (FS.again && FS.again.length) FS.deck = FS.again;
+        FS.i = 0; FS.flip = false; FS.right = 0; FS.wrong = 0; FS.again = [];
+        S.save(); render(); return;
+
+      case 'focus-open':
+        var fo = U.planSession();
+        S.state.timer = null;
+        S.state.focus = { page: fo.from };
+        S.save(); go('focus'); return;
+      case 'focus-pause':
+        var ft = S.state.timer;
+        var fp = U.planSession();
+        if (!ft || ft.mode !== 'focus') {
+          S.state.timer = { sidx: fp.i, mode: 'focus', len: fp.len, endAt: Date.now() + fp.len * 60000, paused: false, remain: fp.len * 60000 };
+        } else if (ft.paused) {
+          ft.endAt = Date.now() + ft.remain; ft.paused = false;
+        } else {
+          ft.remain = Math.max(0, ft.endAt - Date.now()); ft.paused = true;
+        }
+        S.save(); render(true); return;
+      case 'focus-page':
+        S.state.focus = { page: +v };
+        S.save(); render(true); return;
+      case 'focus-finish':
+        var fsess = (S.state.timer && S.state.timer.mode === 'focus') ? sessionByIndex(S.state.timer.sidx) : null;
+        if (!fsess) fsess = U.planSession();
+        finishSession(fsess);
+        if (fsess && fsess.gap && nextAfter(fsess.i)) { startBreak(fsess); return; }
+        go('plan'); return;
+
+      case 'succ-go':
+        go('plan'); return;
+
       default:
         return;
     }
@@ -2882,6 +3531,9 @@ window.OMUI = (function () {
     else if (bind === 'start') { w.start = el.value || '18:00'; }
     else if (bind === 'end') { w.end = el.value || '21:00'; }
     else if (bind === 'aikey') { S.state.ai.key = el.value.trim(); }
+    else if (bind === 'sumfrom') { var sm = U.sumState(); var mx3 = S.pagesMax(S.state.wizard); sm.from = Math.max(1, Math.min(mx3, parseInt(el.value, 10) || 1)); if (sm.to < sm.from) sm.to = sm.from; }
+    else if (bind === 'sumto') { var sm2 = U.sumState(); var mx4 = S.pagesMax(S.state.wizard); sm2.to = Math.max(1, Math.min(mx4, parseInt(el.value, 10) || 1)); if (sm2.from > sm2.to) sm2.from = sm2.to; }
+    else if (bind === 'solveq') { U.solveState().q = el.value; }
     S.save();
     if (bind === 'title') {
       var btn = app.querySelector('[data-a="wiz-next"]');
@@ -2917,6 +3569,10 @@ window.OMUI = (function () {
     if (e.target && e.target.id === 'om-ai-input' && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       act('ai-send');
+    }
+    if (e.target && e.target.id === 'om-less-input' && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      act('lesson-ask');
     }
   }
 
