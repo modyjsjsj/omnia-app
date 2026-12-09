@@ -104,6 +104,14 @@ window.OMS = (function () {
   var DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var DAY_ORD = ['الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر'];
 
+  /* a url the CSS or an <img> can use from anywhere the page is served */
+  function absUrl(u) {
+    var t = String(u == null ? '' : u);
+    if (!t) return t;
+    if (/^(data:|blob:|https?:)/i.test(t)) return t;
+    try { return new URL(t, document.baseURI || location.href).href; } catch (e) { return t; }
+  }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
   function fmtClock(min) {
@@ -526,7 +534,8 @@ window.OMS = (function () {
     fmtDateShort: fmtDateShort,
     DAYS: DAYS,
     DAY_ORD: DAY_ORD,
-    pad: pad
+    pad: pad,
+    absUrl: absUrl
   };
 })();
 /* أمنية — text engine.
@@ -583,7 +592,9 @@ window.OMT = (function () {
       if (!t) return;
       var next = String(ls[i + 1] || '').trim().toLowerCase();
       if (next && words(t).length <= 6 && next.indexOf(t.toLowerCase()) === 0) return;
-      out.push(t);
+      /* a short line with no full stop is a heading: it does not run into the text under it */
+      if (words(t).length <= 6 && !/[.!?:;]$/.test(t)) out.push(t + '.');
+      else out.push(t);
     });
     return out.join(' ');
   }
@@ -614,20 +625,132 @@ window.OMT = (function () {
     return true;
   }
 
-  /* phrases defined by the book itself: "X is ...", "X refers to ..." */
-  var DEF = /\s(is|are|means|refers to|is defined as|is called|includes|occurs when|happens when)\s/i;
+  /* ---- what the book itself marks as a term ---- */
+  var DEF = /\b(is|are|was|were|means|refers to|is defined as|are defined as|is called|are called|is known as|are known as|is described as|includes|consists of|occurs when|happens when|happens because|is the process|are the process)\b/i;
+  var CALLED = /\b(?:is|are)\s+(?:called|known as|termed|referred to as)\s+([A-Za-z][A-Za-z\-]*(?:\s+[A-Za-z][A-Za-z\-]*){0,2})/;
+  var COLON = /^\s*([A-Z][A-Za-z\-]*(?:\s+[A-Za-z\-]+){0,3})\s*[:\uFF1A\u2014\u2013]\s*(\S[\s\S]{3,})$/;
+  var QUOTED = /["\u201C'\u2018]([A-Za-z][A-Za-z\-]*(?:\s+[A-Za-z][A-Za-z\-]*){0,2})["\u201D'\u2019]/g;
+  var BOLDED = /\*\*([^*]{2,40})\*\*/g;
+  var CAPPH = /\b([A-Z][A-Za-z\-]+(?:\s+(?:of|the|and)?\s*[A-Z][A-Za-z\-]+){0,2})\b/g;
 
-  function termsIn(sent) {
-    var out = [];
+  /* a term can be up to four words and may carry a small word inside ("Law of Gravity") */
+  function phraseOk(t) {
+    var w = words(t);
+    if (!w.length || w.length > 4) return false;
+    if (t.length < 3 || t.length > 44) return false;
+    if (/^\d/.test(t)) return false;
+    if (/[,;:!?()\[\]\/]/.test(t)) return false;
+    if (isStop(w[0]) || isStop(w[w.length - 1])) return false;
+    if (!/[a-z]/i.test(t)) return false;
+    return true;
+  }
+
+  /* words that carry no meaning as a term on their own */
+  var GENERIC = ('process thing way part type kind example case number amount group set lot place people person work name fact ' +
+    'reason method form state result time times point level side end start change use need help body thing things').split(' ');
+
+  /* the words a textbook uses to end a subject */
+  var VERBISH = /^(is|are|was|were|be|been|being|has|have|had|can|could|may|might|must|should|will|would|does|do|did|means|refer|refers|include|includes|consist|consists|occur|occurs|happen|happens|act|acts|control|controls|absorb|absorbs|convert|converts|build|builds|split|splits|reduce|reduces|increase|increases|cause|causes|help|helps|carry|carries|produce|produces|use|uses|make|makes|allow|allows|prevent|prevents|require|requires|contain|contains|show|shows|give|gives|take|takes|become|becomes|remain|remains|appear|appears|lead|leads|result|results|depend|depends)$/i;
+
+  /* the subject of a sentence: what the book is talking about */
+  function subjectOf(sent) {
+    var w = words(sent), out = [];
+    for (var i = 0; i < w.length && out.length < 3; i++) {
+      var raw = w[i].replace(/[^A-Za-z\-']/g, '');
+      if (!raw) break;
+      if (!out.length && /^(the|a|an)$/i.test(raw)) continue;
+      if (out.length && (VERBISH.test(raw) || isStop(raw))) break;
+      out.push(raw);
+    }
+    var t = clean(out.join(' '));
+    return phraseOk(t) ? t : '';
+  }
+  function atSentenceStart(sent, idx) {
+    var before = String(sent).slice(0, idx).replace(/[\s"'\u201C\u201D(\[]+$/, '');
+    return !before || /[.!?;:]$/.test(before);
+  }
+
+  /* every term candidate in one sentence, with the sentence that carries it */
+  function extractTerms(sent, caps) {
+    var out = [], seen = {};
+    function push(t, def) {
+      var c = clean(t);
+      if (!c || !phraseOk(c)) return;
+      if (GENERIC.indexOf(c.toLowerCase()) >= 0) return;
+      var k = c.toLowerCase();
+      if (seen[k]) { if (def && !seen[k].def) seen[k].def = def; return; }
+      var o = { t: c, def: def || null };
+      seen[k] = o; out.push(o);
+    }
+    /* "X is ...", "X refers to ...", "the process ... is called X" */
     var m = DEF.exec(sent);
-    if (!m) return out;
-    var before = sent.slice(0, m.index);
-    var w = words(before);
-    for (var k = Math.min(3, w.length); k >= 1; k--) {
-      var cand = clean(w.slice(w.length - k).join(' '));
-      if (termLike(cand)) { out.push(cand); break; }
+    if (m) {
+      var subj = subjectOf(sent);
+      if (subj) push(subj, sent);
+      /* the phrase right before the verb, when the sentence has no clean subject */
+      var clause = subj ? '' : sent.slice(0, m.index).split(/[,;:]/).pop();
+      if (subj) clause = ''; else clause = sent.slice(0, m.index).split(/[,;:]/).pop();
+      clause = clause.split(/\b(where|which|who|that|when|because|while|if|so)\b/i).pop();
+      var w = words(clause);
+      for (var k = Math.min(3, w.length); k >= 1; k--) {
+        var cand = clean(w.slice(w.length - k).join(' '));
+        if (phraseOk(cand) && !VERBISH.test(words(cand)[0])) { push(cand, sent); break; }
+      }
+    }
+    var cm = CALLED.exec(sent);
+    if (cm) push(cm[1], sent);
+    /* "Term: the definition" */
+    var col = COLON.exec(sent);
+    if (col) push(col[1], sent);
+    /* quoted or bold words are the book pointing at a term */
+    var q;
+    QUOTED.lastIndex = 0; while ((q = QUOTED.exec(sent))) push(q[1], sent);
+    BOLDED.lastIndex = 0; while ((q = BOLDED.exec(sent))) push(q[1], sent);
+    /* capitalised phrases: Light Reactions, Calvin Cycle, Krebs cycle */
+    var re = new RegExp(CAPPH.source, 'g');
+    while ((q = re.exec(sent))) {
+      var ph = clean(q[1]), ww = words(ph);
+      if (!phraseOk(ph)) continue;
+      if (ww.length === 1 && atSentenceStart(sent, q.index) && !(caps && caps[ph.toLowerCase()])) continue;
+      if (ww.length === 1 && ph.length < 4) continue;
+      push(ph, null);
+    }
+    /* the sentence's own subject: the book's topic even without a definition verb */
+    if (!m) {
+      var sj = subjectOf(sent);
+      if (sj) push(sj, null);
     }
     return out;
+  }
+  function termsIn(sent) { return extractTerms(sent).map(function (x) { return x.t; }); }
+
+  /* words the document itself capitalises mid-sentence: its own vocabulary */
+  function capVocab() {
+    var caps = {};
+    allSentences().forEach(function (o) {
+      var re = new RegExp(CAPPH.source, 'g'), q;
+      while ((q = re.exec(o.s))) {
+        var ph = clean(q[1]), ww = words(ph);
+        if (!phraseOk(ph)) continue;
+        if (ww.length === 1 && atSentenceStart(o.s, q.index)) continue;
+        caps[ph.toLowerCase()] = 1;
+        if (ww.length === 1) caps[ww[0].toLowerCase()] = 1;
+      }
+    });
+    return caps;
+  }
+
+  /* the longest run of two content words in a sentence: the fallback unit */
+  function keyPhrase(s) {
+    var w = words(String(s || '').replace(/[^A-Za-z0-9\s\-]/g, ' '));
+    var best = '', bestLen = 0;
+    for (var i = 0; i < w.length - 1; i++) {
+      var a = w[i], b = w[i + 1];
+      if (isStop(a) || isStop(b) || a.length < 3 || b.length < 3) continue;
+      var pr = a + ' ' + b;
+      if (pr.length > bestLen) { best = pr; bestLen = pr.length; }
+    }
+    return best;
   }
 
   var cache = null, cacheKey = '';
@@ -641,16 +764,18 @@ window.OMT = (function () {
     var k = key();
     if (cache && cacheKey === k) return cache;
     var map = {}, order = [];
-    function add(t, page, def, w) {
+    function add(t, page, def, w, sent) {
       var kk = t.toLowerCase();
-      if (!map[kk]) { map[kk] = { t: t, page: page, def: def, n: 0, score: 0 }; order.push(kk); }
+      if (!map[kk]) { map[kk] = { t: t, page: page, def: def, sent: sent || null, n: 0, score: 0 }; order.push(kk); }
       var x = map[kk];
       x.n++;
       x.score += w;
       if (def && !x.def) { x.def = def; x.page = page; }
+      if (sent && !x.sent) { x.sent = sent; if (!x.def) x.page = page; }
     }
+    var caps = capVocab();
     allSentences().forEach(function (o) {
-      termsIn(o.s).forEach(function (t) { add(t, o.page, o.s, 5); });
+      extractTerms(o.s, caps).forEach(function (x) { add(x.t, o.page, x.def, x.def ? 5 : (caps[x.t.toLowerCase()] ? 3 : 1), o.s); });
       /* noun phrases that repeat across the book */
       var ph = o.s.match(/\b[A-Za-z][A-Za-z\-]+(?:\s+[a-z][A-Za-z\-]+)?\b/g) || [];
       ph.forEach(function (p) {
@@ -658,7 +783,7 @@ window.OMT = (function () {
         if (!termLike(c)) return;
         if (words(c).length < 2 && c.length < 8) return;
         if (isStop(words(c)[0])) return;
-        add(c, o.page, null, 1);
+        add(c, o.page, null, 1, o.s);
       });
     });
     var list = order.map(function (k2) { return map[k2]; });
@@ -668,8 +793,9 @@ window.OMT = (function () {
     var keep = [];
     list.forEach(function (x) {
       var dup = keep.some(function (y) {
-        return y.t.toLowerCase() === x.t.toLowerCase() ||
-          (x.t.length < 14 && y.t.toLowerCase().indexOf(x.t.toLowerCase()) >= 0);
+        if (y.t.toLowerCase() === x.t.toLowerCase()) return true;
+        if (x.def || y.def) return false;
+        return x.t.length < 14 && y.t.toLowerCase().indexOf(x.t.toLowerCase()) >= 0;
       });
       if (!dup) keep.push(x);
     });
@@ -738,15 +864,15 @@ window.OMT = (function () {
 
     all.forEach(function (x, i) {
       if (pageN && x.page !== pageN) return;
-      var sent = x.def;
+      var sent = x.def || x.sent;
       if (!sent) return;
       var w = words(sent);
       if (w.length < 6) return;
       var re = new RegExp(escRe(x.t), 'i');
-      if ((sent.match(re) || []).length !== 1) return;
+      if (!re.test(sent)) return;
       if (seen[sent]) return;
       var opts = pick(pool, x.t, 3);
-      if (opts.length < 2) return;
+      if (opts.length < 1) return;
       seen[sent] = 1;
       var options = distinct([cap(x.t)].concat(opts.map(cap)));
       out.push({
@@ -781,6 +907,37 @@ window.OMT = (function () {
       });
     });
 
+    /* ordinary prose with no defined terms: cloze the sentence's key phrase */
+    if (out.length < 6) {
+      var phrases = [];
+      allSentences().forEach(function (o) {
+        var ph = keyPhrase(o.s);
+        if (ph) phrases.push(ph);
+      });
+      allSentences().forEach(function (o, i) {
+        if (out.length >= 10) return;
+        if (pageN && o.page !== pageN) return;
+        if (words(o.s).length < 8) return;
+        var ph = keyPhrase(o.s);
+        if (!ph) return;
+        var re2 = new RegExp(escRe(ph), 'i');
+        if (!re2.test(o.s) || seen[o.s]) return;
+        var opts2 = pick(distinct(phrases), ph, 3);
+        if (opts2.length < 1) return;
+        seen[o.s] = 1;
+        var options2 = distinct([ph].concat(opts2));
+        out.push({
+          id: 'q-p' + i + '-' + o.page,
+          page: o.page,
+          kind: 'phrase',
+          prompt: cap(o.s.replace(re2, '______')),
+          options: options2.map(cap),
+          correct: indexOfLabel(options2.map(cap), cap(ph)),
+          why: 'من صفحة ' + o.page + ': ' + o.s
+        });
+      });
+    }
+
     return out;
   }
 
@@ -807,13 +964,28 @@ window.OMT = (function () {
 
   /* ---------------- flashcards ---------------- */
   function buildDeck() {
-    var out = [];
+    var out = [], seen = {};
     terms().forEach(function (x) {
-      if (!x.def) return;
-      var s = x.def;
+      var s = x.def || x.sent;
+      if (!s || words(s).length < 6) return;
+      var k = x.t.toLowerCase();
+      if (seen[k]) return;
+      seen[k] = 1;
       if (s.length > 190) s = s.slice(0, 187) + '…';
-      out.push({ front: cap(x.t), back: s, page: x.page });
+      out.push({ front: cap(x.t), back: s, page: x.page, kind: x.def ? 'def' : 'sent' });
     });
+    /* a page of plain prose still gets cards: finish the sentence */
+    if (out.length < 4) {
+      allSentences().forEach(function (o) {
+        if (out.length >= 8) return;
+        if (words(o.s).length < 7) return;
+        var ph = keyPhrase(o.s);
+        if (!ph) return;
+        var re = new RegExp(escRe(ph), 'i');
+        if (!re.test(o.s)) return;
+        out.push({ front: cap(o.s.replace(re, '______')), back: cap(ph), page: o.page, kind: 'cloze' });
+      });
+    }
     return out;
   }
 
@@ -832,7 +1004,7 @@ window.OMT = (function () {
       allSentences().forEach(function (o) {
         if (kids.length >= 3) return;
         if (o.s.toLowerCase().indexOf(x.t.toLowerCase()) < 0) return;
-        if (o.s === x.def) return;
+        if (o.s === (x.def || x.sent)) return;
         var w = words(o.s);
         kids.push(w.slice(0, 6).join(' ') + (w.length > 6 ? '…' : ''));
       });
@@ -845,11 +1017,12 @@ window.OMT = (function () {
   function solveSet() {
     var out = [];
     terms().forEach(function (x) {
-      if (!x.def || out.length >= 6) return;
+      var base = x.def || x.sent;
+      if (!base || out.length >= 6) return;
       var related = [];
       allSentences().forEach(function (o) {
         if (related.length >= 3) return;
-        if (o.s === x.def) return;
+        if (o.s === base) return;
         if (o.s.toLowerCase().indexOf(x.t.toLowerCase()) < 0) return;
         related.push(o.s);
       });
@@ -857,7 +1030,7 @@ window.OMT = (function () {
         term: cap(x.t),
         page: x.page,
         q: 'اشرح ' + x.t + ' زي ما الكتاب قاله.',
-        answer: [x.def].concat(related)
+        answer: [base].concat(related)
       });
     });
     return out;
@@ -1997,10 +2170,10 @@ window.OMUI = (function () {
   }
 
   function wallURL() {
-    if (S.state.ui.wall === 'custom' && S.state.ui.wallSrc) return S.state.ui.wallSrc;
+    if (S.state.ui.wall === 'custom' && S.state.ui.wallSrc) return S.absUrl(S.state.ui.wallSrc);
     if (window.__OMNIA_WALL_URL) return window.__OMNIA_WALL_URL;
     var base = (window.__OMNIA_ASSETS || './assets/');
-    return base + 'wall-default.jpg';
+    return S.absUrl(base + 'wall-default.jpg');
   }
 
   /* ---------------- sheets ---------------- */
@@ -2298,7 +2471,7 @@ window.OMUI = (function () {
     }
 
     if (!lines.length) {
-      h += '<div class="om-hub-empty">' + ic('alert') + '<span>الصفحة دي مفيهاش نص مقروء (يمكن صورة). جرّب صفحة تانية.</span></div>';
+      h += '<div class="om-hub-empty">' + ic('alert') + '<span>مفيش أسئلة لسه: النص اللي رفعته مفيهوش جمل كاملة فيها مصطلح أو رقم يتسأل عليه. الأسئلة بتتصنع من جمل الشرح، فلو الصفحة كلها عناوين أو سطور مقطوعة هتطلع فاضية.</span></div>';
     }
 
     if (lines.length) h += '<h3 class="om-pgnum">1. شرح سطر بسطر</h3>';
@@ -2500,7 +2673,7 @@ window.OMUI = (function () {
     h += headPill(1, 'فلاش كاردز', total ? ltr(S.ar(Math.min(f.i + 1, total)) + ' / ' + S.ar(total)) : '');
 
     if (!total) {
-      h += '<div class="om-hub-empty">' + ic('cards') + '<span>مفيش مصطلحات من كتابك لسه. الكروت بتتصنع من جمل التعريف اللي في النص.</span></div>';
+      h += '<div class="om-hub-empty">' + ic('cards') + '<span>مفيش كروت لسه. الكروت بتتصنع من جمل كاملة فيها مصطلحات أو شرح، والنص اللي رفعته عناوين أو سطور قصيرة. ارفع صفحة فيها شرح كامل.</span></div>';
       h += '<div class="om-gap-l"></div></div></div>';
       return h;
     }
@@ -2834,7 +3007,9 @@ window.OMUI = (function () {
   function vSuccess() {
     var plan = S.state.plan;
     var s = plan ? S.nextSession(plan) : null;
-    var h = plan ? U.plan() : U.home();
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += headPill(1, 'الخطة جاهزة', '');
     h += '<div class="om-succ"><div class="om-succ-card">';
     h += '<div class="om-succ-badge">' + ic('check') + '</div>';
     h += '<h2 class="om-succ-h">خطة صغيرة. بداية كبيرة.</h2>';
@@ -2844,6 +3019,8 @@ window.OMUI = (function () {
     }
     h += '<button class="om-btn" data-a="succ-go">' + ic('play') + 'كمّل</button>';
     h += '</div></div>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += '<div class="om-bar"><button class="om-btn" data-a="succ-go">' + ic('play') + 'افتح الخطة</button></div>';
     return h;
   }
 
@@ -2897,7 +3074,8 @@ window.OMUI = (function () {
     }
     app.classList.add('om-app--wall');
     var url = ui.wall === 'custom' && ui.wallSrc ? ui.wallSrc : (window.__OMNIA_WALL_URL || ((window.__OMNIA_ASSETS || './assets/') + 'wall-default.webp'));
-    app.style.setProperty('--wall-img', 'url("' + url + '")');
+    /* a relative url() inside a custom property resolves against the stylesheet, not the page */
+    app.style.setProperty('--wall-img', 'url("' + S.absUrl(url) + '")');
   }
 
   /* ---------------- render ---------------- */

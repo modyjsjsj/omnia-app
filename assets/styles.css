@@ -1144,11 +1144,8 @@
 
 /* ---- success ---- */
 .om-succ {
-    position: absolute; inset: 0; z-index: 30;
     display: flex; align-items: center; justify-content: center;
-    padding: 24px; background: rgba(8, 9, 11, .78);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-    animation: om-fade .3s ease both;
+    padding: 14px 0 8px;
 }
 .om-succ-card {
     width: 100%; max-width: 340px; text-align: center;
