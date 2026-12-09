@@ -3602,7 +3602,8 @@ window.OMUI = (function () {
     while (t && t !== app && !(t.getAttribute && t.getAttribute('data-a'))) t = t.parentNode;
     if (!t || t === app) return;
     var name = t.getAttribute('data-a');
-    var v = t.getAttribute('data-v');
+    /* data-to is the older markup name; accept either so any markup works */
+    var v = t.getAttribute('data-v') || t.getAttribute('data-to');
     if (name === 'sheet-close' && e.target !== t) return;
     act(name, v, t);
   }
