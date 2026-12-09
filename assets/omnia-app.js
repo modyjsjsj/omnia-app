@@ -1033,7 +1033,7 @@ window.OMS = (function () {
         var a = state.scores[state.scores.length - 1], b = state.scores[state.scores.length - 2];
         trend = a > b ? 'بيتحسن' : (a < b ? 'محتاج تركيز' : 'ثابت');
       } else {
-        trend = pct >= 70 ? 'ثابت' : 'بيتحسن';
+        trend = pct >= 70 ? 'ثابت' : (pct >= 40 ? 'بيتحسن' : 'محتاج مراجعة');
       }
     }
     pages.sort(function (a, b) {
@@ -1201,6 +1201,8 @@ window.OMP = (function () {
 
   var libP = null;
   var textCache = {};
+  var imgCache = {};
+  var imgOrder = [];
   var docKey = '';
   var docRef = null;
 
@@ -1305,6 +1307,8 @@ window.OMP = (function () {
       docRef = doc;
       docKey = key || '';
       textCache = {};
+      imgCache = {};
+      imgOrder = [];
       return doc;
     });
   }
@@ -1382,8 +1386,34 @@ window.OMP = (function () {
     return pageTexts([n]).then(function (r) { return r[0]; });
   }
 
+  function pageImage(n, width) {
+    if (imgCache[n]) return Promise.resolve(imgCache[n]);
+    return ensureOpen().then(function (doc) {
+      if (n < 1 || n > doc.numPages) throw new Error('nopage');
+      return doc.getPage(n);
+    }).then(function (page) {
+      var w = width || 900;
+      var b0 = page.getViewport({ scale: 1 });
+      var scale = Math.min(2.2, Math.max(0.6, w / b0.width));
+      var vp = page.getViewport({ scale: scale });
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(vp.width);
+      cv.height = Math.round(vp.height);
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+        var url = cv.toDataURL('image/jpeg', 0.82);
+        imgCache[n] = url;
+        imgOrder.push(n);
+        while (imgOrder.length > 6) { delete imgCache[imgOrder.shift()]; }
+        return url;
+      });
+    });
+  }
+
   function forget() {
-    docRef = null; docKey = ''; textCache = {};
+    docRef = null; docKey = ''; textCache = {}; imgCache = {}; imgOrder = [];
     return del('book');
   }
 
@@ -1391,6 +1421,7 @@ window.OMP = (function () {
     inspect: inspect,
     pageTexts: pageTexts,
     pageText: pageText,
+    pageImage: pageImage,
     bytesOf: bytesOf,
     forget: forget,
     ensureLib: ensureLib
@@ -2077,7 +2108,11 @@ window.OMUI = (function () {
         '<div class="om-leg-r"><span>إجابات غلط</span><b style="color:var(--red)">' + S.ar(q.wrong) + '</b></div>' +
         '<div class="om-leg-r"><span>صفحات محتاجة مراجعة</span><b>' + S.ar(S.stats().weakPages.length) + '</b></div>' +
         '</div><div class="om-gap"></div>' +
-        '<button class="om-btn" data-a="quiz-review">' + ic('chart') + 'شوف نقاط الضعف</button>' +
+        (S.stats().weakPages.length ? '<div class="om-chips" style="margin-top:12px">' +
+          S.stats().weakPages.slice(0, 6).map(function (n) {
+            return '<span class="om-chip-p">صفحة ' + S.ar(n) + '</span>';
+          }).join('') + '</div>' : '') +
+        '<div class="om-gap"></div><button class="om-btn" data-a="quiz-review">' + ic('chart') + 'شوف نقاط الضعف</button>' +
         '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="quiz-again">كويز تاني</button>' +
         '</div></div></div>';
       return h;
@@ -2392,6 +2427,48 @@ window.OMUI = (function () {
     return { i: 1, from: pages[0] || 1, to: pages[pages.length - 1] || 5, len: 25, gap: 0 };
   }
 
+  /* ---------------- page text: built-in chapter or the user's PDF ---------------- */
+  var TX = { lines: {}, loading: {} };
+  var IMG = {}, IMGL = {};
+  function isPdf() { return S.state.wizard.bookSrc === 'pdf' && S.state.wizard.pdfPages > 0; }
+  function linesOf(n) {
+    if (!isPdf()) { var pd = S.pageData(n); return pd ? pd.lines : []; }
+    return TX.lines[n] || [];
+  }
+  function titleOf(n) {
+    if (!isPdf()) { var pd = S.pageData(n); return pd ? pd.t : 'Page ' + n; }
+    var l = TX.lines[n];
+    return l && l.length ? l[0].slice(0, 80) : 'Page ' + n;
+  }
+  function loadingPages() {
+    return Object.keys(TX.loading).length > 0;
+  }
+  function loadPages(pages) {
+    if (!isPdf() || !window.OMP || !window.OMP.pageTexts) return;
+    var todo = pages.filter(function (n) { return !TX.lines[n] && !TX.loading[n]; });
+    if (!todo.length) return;
+    todo.forEach(function (n) { TX.loading[n] = 1; });
+    window.OMP.pageTexts(todo).then(function (res) {
+      (res || []).forEach(function (p) { TX.lines[p.n] = p.lines || []; delete TX.loading[p.n]; });
+      todo.forEach(function (n) { delete TX.loading[n]; });
+      if (document.querySelector('.om-less') && window.Omnia) window.Omnia.render();
+    })['catch'](function () {
+      todo.forEach(function (n) { delete TX.loading[n]; });
+      if (document.querySelector('.om-less') && window.Omnia) window.Omnia.render();
+    });
+  }
+  function pageImg(n) {
+    if (IMG[n]) return IMG[n];
+    if (!IMGL[n] && window.OMP && window.OMP.pageImage) {
+      IMGL[n] = 1;
+      window.OMP.pageImage(n, 900).then(function (url) {
+        IMG[n] = url; delete IMGL[n];
+        if (document.querySelector('.om-less') && window.Omnia) window.Omnia.render();
+      })['catch'](function () { delete IMGL[n]; });
+    }
+    return '';
+  }
+
   /* ================= hub ================= */
   var MODULES = [
     { id: 'lesson', ic: 'bulb', t: 'شرح تفصيلي', d: 'شرح سطر بسطر من كتابك', page: 'lesson' },
@@ -2461,8 +2538,9 @@ window.OMUI = (function () {
     var pages = S.range(s.from, s.to);
     var L = lessonState();
     var pn = L.page && pages.indexOf(L.page) >= 0 ? L.page : pages[0];
-    var pd = S.pageData(pn);
-    var lines = pd ? pd.lines : [];
+    loadPages(pages);
+    var lines = linesOf(pn);
+    var img = isPdf() ? pageImg(pn) : '';
     var ai = (L.ai && L.ai[pn]) || null;
     var h = '';
 
@@ -2474,17 +2552,26 @@ window.OMUI = (function () {
     if (!S.state.ai.key) h += noKeyLine('الشرح بالعربي سطر بسطر');
 
     h += '<div class="om-less-head">' + ic('page') + '<span>صفحة ' + S.ar(pn) + '</span></div>';
-    h += '<h2 class="om-less-title">' + ltr(esc(pd ? pd.t : 'Page ' + pn)) + '</h2>';
+    if (img) {
+      h += '<div class="om-pageimg"><img src="' + img + '" alt="صفحة ' + S.ar(pn) + '"></div>';
+      h += '<div class="om-less-sub">' + ic('bulb') + '<span>شرح سطر بسطر</span></div>';
+    } else {
+      if (isPdf()) h += '<div class="om-pageimg om-pageimg--load"><span class="om-typing"><i></i><i></i><i></i></span></div>';
+      h += '<h2 class="om-less-title">' + ltr(esc(titleOf(pn))) + '</h2>';
+    }
 
     if (!lines.length) {
-      h += '<div class="om-hub-empty">' + ic('alert') + '<span>مفيش سطور مقروءة من الصفحة دي.</span></div>';
+      h += '<div class="om-hub-empty">' + ic('alert') + '<span>' +
+        (isPdf() && loadingPages() ? 'بستخرج نص الصفحة…' : 'مفيش سطور مقروءة من الصفحة دي (يمكن الصفحة صورة).') +
+        '</span></div>';
     }
 
     lines.forEach(function (line, i) {
       var gl = ai ? ai[String(i)] : '';
       h += '<div class="om-less-b">' +
         '<p class="om-less-en">' + ltr(esc(line)) + '</p>' +
-        (gl ? '<p class="om-less-ar">' + esc(gl) + '</p>' : termChips(line)) +
+        (gl ? '<p class="om-less-ar">' + esc(gl) + '</p>' : termChips(line) +
+          '<p class="om-less-ar om-less-ar--wait"><i>الشرح بالعربي</i><span>هيتكتب هنا أول ما تضيف مفتاح Gemini</span></p>') +
         '</div>';
     });
 
@@ -2504,8 +2591,10 @@ window.OMUI = (function () {
     h += '</div>';
     h += '<div class="om-gap-l"></div></div></div>';
 
-    /* jump pill + composer */
-    h += '<button class="om-jump" data-a="lesson-jump">' + ic('up') + 'نزّل لآخر حاجة</button>';
+    /* jump pill + composer (only when there is really a "latest" further down) */
+    if (lines.length > 4 || (L.qa || []).length > 2) {
+      h += '<button class="om-jump" data-a="lesson-jump">' + ic('up') + 'نزّل لآخر حاجة</button>';
+    }
     h += '<div class="om-prompt"><div class="om-prompt-f">' +
       '<textarea id="om-less-input" rows="1" dir="auto" placeholder="اسأل عن الشرح…"></textarea>' +
       '<button class="om-send" data-a="lesson-ask" aria-label="ابعت">' + ic('plus') + '</button>' +
@@ -2524,14 +2613,17 @@ window.OMUI = (function () {
   function localSummary(from, to) {
     var out = [];
     S.range(from, to).forEach(function (n) {
-      var pd = S.pageData(n);
-      if (!pd) return;
-      out.push({ n: n, t: pd.t, lines: pd.lines.slice(0, 2) });
+      var ls = linesOf(n);
+      if (!ls.length) return;
+      var t = titleOf(n);
+      var body = ls.filter(function (l, i) { return !(i === 0 && l.slice(0, 60) === t); });
+      out.push({ n: n, t: t, lines: body.slice(0, 2) });
     });
     return out;
   }
   function vSummary() {
     var st = sumState();
+    loadPages(S.range(st.from, st.to));
     var rows = localSummary(st.from, st.to);
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
@@ -2550,7 +2642,7 @@ window.OMUI = (function () {
         '<div class="om-sum-t"><b>' + ltr(esc(r.t)) + '</b>' +
         r.lines.map(function (l) { return '<span>' + ltr(esc(l)) + '</span>'; }).join('') + '</div></div>';
     });
-    if (!rows.length) h += '<p class="om-hint">اختار صفحات فيها محتوى.</p>';
+    if (!rows.length) h += '<p class="om-hint">' + (isPdf() && loadingPages() ? 'بستخرج نص الصفحات…' : 'اختار صفحات فيها محتوى.') + '</p>';
     h += '<div class="om-sum-src">' + ic('book') + '<span>المصادر: ' + rows.map(function (r) { return 'صفحة ' + S.ar(r.n); }).join(' • ') + '</span></div>';
     h += '</div>';
 
@@ -2576,9 +2668,9 @@ window.OMUI = (function () {
     var words = String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (x) { return x.length > 3; });
     var hits = [];
     S.range(1, S.pagesMax(S.state.wizard)).forEach(function (n) {
-      var pd = S.pageData(n);
-      if (!pd) return;
-      pd.lines.forEach(function (l) {
+      var ls = linesOf(n);
+      if (!ls.length) return;
+      ls.forEach(function (l) {
         var low = l.toLowerCase(), sc = 0;
         words.forEach(function (w) { if (low.indexOf(w) >= 0) sc++; });
         if (sc > 0) hits.push({ n: n, l: l, sc: sc });
@@ -2589,6 +2681,8 @@ window.OMUI = (function () {
   }
   function vSolve() {
     var st = solveState();
+    loadPages(S.range(1, Math.min(S.pagesMax(S.state.wizard), 60)));
+    if (st.q && !st.busy) st.local = bestSentences(st.q, 3);
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
     h += headPill(1, 'حلّ سؤال', 'من الكتاب');
@@ -2624,8 +2718,9 @@ window.OMUI = (function () {
   }
 
   /* ================= flashcards ================= */
+  var lastDeck = [];
   function flashState() {
-    if (!S.state.flash) S.state.flash = { deck: null, i: 0, flip: false, right: 0, wrong: 0, again: [], src: '' };
+    if (!S.state.flash) S.state.flash = { i: 0, flip: false, right: 0, wrong: 0, again: [], only: [] };
     return S.state.flash;
   }
   function buildDeck() {
@@ -2633,9 +2728,7 @@ window.OMUI = (function () {
     if (!pages.length) pages = S.range(1, Math.min(8, S.pagesMax(S.state.wizard)));
     var cards = [];
     pages.forEach(function (n) {
-      var pd = S.pageData(n);
-      if (!pd) return;
-      pd.lines.forEach(function (line) {
+      linesOf(n).forEach(function (line) {
         var m = /^(.{3,52}?)\s+(is|are|means|refers to|is defined as|is called)\s+(.{6,})$/i.exec(line);
         if (!m) return;
         var term = m[1].replace(/^(the|a|an)\s+/i, '').trim();
@@ -2647,19 +2740,24 @@ window.OMUI = (function () {
   }
   function vFlash() {
     var f = flashState();
-    if (!f.deck) {
-      f.deck = buildDeck();
-      f.i = 0; f.flip = false; f.right = 0; f.wrong = 0; f.again = [];
-      S.save();
+    var pages = S.selectedPages(S.state.wizard);
+    if (!pages.length) pages = S.range(1, Math.min(8, S.pagesMax(S.state.wizard)));
+    loadPages(pages);
+    var deck = buildDeck();
+    if (f.only && f.only.length) {
+      deck = deck.filter(function (c) { return f.only.indexOf(c.term) >= 0; });
     }
-    var deck = f.deck;
+    lastDeck = deck;
     var total = deck.length;
+    if (f.i > total) f.i = total;
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
     h += headPill(1, 'فلاش كاردز', total ? ltr(S.ar(Math.min(f.i + 1, total)) + ' / ' + S.ar(total)) : '');
 
     if (!total) {
-      h += '<div class="om-hub-empty">' + ic('cards') + '<span>مفيش كروت من الصفحات دي. اختار صفحات تانية من الخطة.</span></div>';
+      h += '<div class="om-hub-empty">' + ic('cards') + '<span>' +
+        (isPdf() && loadingPages() ? 'بجهز الكروت من صفحاتك…' : 'مفيش كروت من الصفحات دي. اختار صفحات تانية من الخطة.') +
+        '</span></div>';
       h += '<div class="om-gap-l"></div></div></div>';
       return h;
     }
@@ -2770,6 +2868,7 @@ window.OMUI = (function () {
   U.sumState = sumState;
   U.solveState = solveState;
   U.flashState = flashState;
+  U.flashDeck = function () { return lastDeck; };
   U.bestSentences = bestSentences;
   U.localSummary = localSummary;
   U.planSession = planSession;
@@ -3286,7 +3385,8 @@ window.OMUI = (function () {
         var cur2 = q2.list[q2.i];
         var ok = q2.chosen === cur2.correct;
         if (ok) q2.right++; else q2.wrong++;
-        S.markPage(cur2.page, ok);
+        var markN = (q2.mode === 'page' && q2.page) ? q2.page : cur2.page;
+        S.markPage(markN, ok);
         S.state.answers[cur2.id] = q2.chosen;
         S.save();
         render(true); return;
@@ -3465,12 +3565,13 @@ window.OMUI = (function () {
         FR.right++; FR.flip = false; FR.i++; S.save(); render(); return;
       case 'flash-wrong':
         var FW = U.flashState();
+        var wd = U.flashDeck() || [];
         FW.wrong++; FW.flip = false;
-        FW.again = (FW.again || []).concat([FW.deck[FW.i]]);
+        if (wd[FW.i]) FW.again = (FW.again || []).concat([wd[FW.i].term]);
         FW.i++; S.save(); render(); return;
       case 'flash-restart':
         var FS = U.flashState();
-        if (FS.again && FS.again.length) FS.deck = FS.again;
+        if (FS.again && FS.again.length) FS.only = FS.again.slice();
         FS.i = 0; FS.flip = false; FS.right = 0; FS.wrong = 0; FS.again = [];
         S.save(); render(); return;
 
