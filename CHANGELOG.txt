@@ -1,0 +1,14 @@
+v3 build, wallpaper path fix (2026-12-09)
+
+The default photo never rendered: applyWall() handed styles.css a relative
+url() through the --wall-img custom property, so the browser resolved it
+against assets/styles.css and requested assets/assets/wall-default.webp (404).
+The photo now shows behind the home hero and the plan header, faded as designed.
+
+Changed files only:
+  assets/omnia-app.js  - wallURL() and applyWall() resolve asset paths against
+                         document.baseURI before they reach CSS
+  sw.js                - cache name bumped to omnia-v3-2 so installed clients
+                         pick up the new JS instead of the stale cached copy
+
+Everything else is byte-identical to the previous build (index.html unchanged).
