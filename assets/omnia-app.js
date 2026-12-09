@@ -718,12 +718,16 @@ window.OMS = (function () {
         step: 1,
         title: '',
         book: 'bt',
+        bookSrc: 'builtin',
+        pdfName: '',
+        pdfPages: 0,
         from: 1,
         to: 24,
         unlearned: false,
         pace: 5,
-        hours: 2,
+        hours: 3,
         start: '18:00',
+        end: '21:00',
         len: 25,
         style: 'breaks',
         brk: 10,
@@ -770,9 +774,9 @@ window.OMS = (function () {
   }
 
   /* ---------- arabic formatting ---------- */
-  var AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  /* numerals stay Latin, like the reference app */
   function ar(n) {
-    return String(n).replace(/[0-9]/g, function (d) { return AR[+d]; });
+    return String(n);
   }
   var DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var DAY_ORD = ['الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر'];
@@ -844,6 +848,21 @@ window.OMS = (function () {
     return BOOKS[0];
   }
 
+  /* the book in play: the bundled chapter, or the PDF he uploaded */
+  function bookInfo(w) {
+    w = w || state.wizard;
+    if (w.bookSrc === 'pdf' && w.pdfPages) {
+      return { kind: 'pdf', subject: 'كتابك', title: w.pdfName || 'PDF', sub: 'ملف مرفوع', pages: w.pdfPages };
+    }
+    var b = book(w.book);
+    return { kind: 'builtin', subject: b.subject, title: b.title, sub: b.sub, pages: b.pages, id: b.id };
+  }
+
+  function pagesMax(w) {
+    var b = bookInfo(w);
+    return Math.max(1, b.pages || 1);
+  }
+
   function pageData(n) {
     for (var i = 0; i < DATA.book.length; i++) if (DATA.book[i].n === n) return DATA.book[i];
     return null;
@@ -858,8 +877,9 @@ window.OMS = (function () {
   function isLearned(n) { return !!state.learned[n]; }
 
   function selectedPages(w) {
-    var from = Math.max(1, Math.min(w.from, w.to));
-    var to = Math.min(24, Math.max(w.from, w.to));
+    var max = pagesMax(w);
+    var from = Math.max(1, Math.min(w.from, w.to, max));
+    var to = Math.min(max, Math.max(w.from, w.to));
     var list = range(from, to);
     if (w.unlearned) list = list.filter(function (p) { return !isLearned(p); });
     return list;
@@ -872,8 +892,13 @@ window.OMS = (function () {
     var perSession = Math.max(1, Math.round((w.pace * w.len) / 60));
     var gap = w.style === 'breaks' ? w.brk : 0;
     var block = w.len + gap;
-    var perDay = w.format === 'day' ? 999 : Math.max(1, Math.floor((w.hours * 60) / block));
     var startMin = parseHM(w.start);
+    var endMin = parseHM(w.end || w.start);
+    var winMin = endMin > startMin ? endMin - startMin : (1440 - startMin + endMin);
+    if (winMin <= 0) winMin = w.len;
+    var byWindow = Math.max(1, Math.floor((winMin + gap) / block));
+    var byHours = Math.max(1, Math.floor((w.hours * 60 + gap) / block));
+    var perDay = w.format === 'day' ? 999 : Math.min(byWindow, byHours);
     var sessions = [];
     var idx = 0;
     var day = 0;
@@ -942,6 +967,9 @@ window.OMS = (function () {
       style: w.style,
       format: w.format,
       start: w.start,
+      end: w.end || w.start,
+      bookSrc: w.bookSrc || 'builtin',
+      bookName: bookInfo(w).title,
       finalReview: w.finalReview,
       createdAt: todayISO(),
       days: days,
@@ -1134,6 +1162,8 @@ window.OMS = (function () {
     reset: reset,
     clone: clone,
     book: book,
+    bookInfo: bookInfo,
+    pagesMax: pagesMax,
     pageData: pageData,
     range: range,
     isLearned: isLearned,
@@ -1163,6 +1193,207 @@ window.OMS = (function () {
     DAYS: DAYS,
     DAY_ORD: DAY_ORD,
     pad: pad
+  };
+})();
+/* أمنية — offline PDF reader (pdf.js bundled locally, nothing leaves the device) */
+window.OMP = (function () {
+  'use strict';
+
+  var libP = null;
+  var textCache = {};
+  var docKey = '';
+  var docRef = null;
+
+  function base() { return window.__OMNIA_ASSETS || './assets/'; }
+
+  function urls() {
+    var v = window.__OMNIA_VENDOR || {};
+    return {
+      lib: v.pdf || (base() + 'vendor/pdf.min.js'),
+      worker: v.worker || (base() + 'vendor/pdf.worker.min.js')
+    };
+  }
+
+  function setWorker(lib, workerUrl) {
+    lib.GlobalWorkerOptions.workerSrc = workerUrl;
+    try {
+      fetch(workerUrl).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+        if (b) lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([b], { type: 'text/javascript' }));
+      })['catch'](function () {});
+    } catch (e) {}
+  }
+
+  function ensureLib() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (libP) return libP;
+    libP = new Promise(function (res, rej) {
+      var u = urls();
+      var s = document.createElement('script');
+      s.src = u.lib;
+      s.onload = function () {
+        if (!window.pdfjsLib) { rej(new Error('lib')); return; }
+        setWorker(window.pdfjsLib, u.worker);
+        res(window.pdfjsLib);
+      };
+      s.onerror = function () {
+        /* a strict CSP can block blob/script loading: fall back to fetching the source */
+        fetch(u.lib).then(function (r) { return r.text(); }).then(function (src) {
+          /* eslint-disable no-new-func */
+          new Function(src)();
+          if (!window.pdfjsLib) throw new Error('lib');
+          setWorker(window.pdfjsLib, u.worker);
+          res(window.pdfjsLib);
+        })['catch'](function () { libP = null; rej(new Error('lib')); });
+      };
+      document.head.appendChild(s);
+    });
+    return libP;
+  }
+
+  /* ---------- tiny IndexedDB store for the file itself ---------- */
+  function idb() {
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('noidb')); return; }
+      var r = indexedDB.open('omnia-files', 1);
+      r.onupgradeneeded = function () {
+        if (!r.result.objectStoreNames.contains('files')) r.result.createObjectStore('files');
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+
+  function put(key, val) {
+    return idb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put(val, key);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+
+  function get(key) {
+    return idb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('files', 'readonly');
+        var rq = tx.objectStore('files').get(key);
+        rq.onsuccess = function () { res(rq.result || null); };
+        rq.onerror = function () { rej(rq.error); };
+      });
+    });
+  }
+
+  function del(key) {
+    return idb().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files')['delete'](key);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { res(false); };
+      });
+    })['catch'](function () { return false; });
+  }
+
+  /* ---------- parsing ---------- */
+  function openBytes(bytes, key) {
+    if (docRef && docKey === key) return Promise.resolve(docRef);
+    return ensureLib().then(function (lib) {
+      return lib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    }).then(function (doc) {
+      docRef = doc;
+      docKey = key || '';
+      textCache = {};
+      return doc;
+    });
+  }
+
+  function linesOf(tc) {
+    var items = (tc.items || []).filter(function (i) { return i && i.str !== undefined && i.str !== ''; });
+    var rows = [];
+    items.forEach(function (it) {
+      var y = Math.round((it.transform ? it.transform[5] : 0) / 3) * 3;
+      var row = null;
+      for (var i = 0; i < rows.length; i++) if (rows[i].y === y) { row = rows[i]; break; }
+      if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+      row.parts.push({ x: it.transform ? it.transform[4] : 0, s: it.str });
+    });
+    rows.sort(function (a, b) { return b.y - a.y; });
+    return rows.map(function (r) {
+      r.parts.sort(function (a, b) { return a.x - b.x; });
+      return r.parts.map(function (p) { return p.s; }).join('').replace(/\s+/g, ' ').trim();
+    }).filter(function (l) { return l.length > 0; });
+  }
+
+  function readFile(file) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(new Uint8Array(fr.result)); };
+      fr.onerror = function () { rej(fr.error || new Error('read')); };
+      fr.readAsArrayBuffer(file);
+    });
+  }
+
+  /* ---------- public ---------- */
+  function inspect(file) {
+    return readFile(file).then(function (bytes) {
+      var forPdf = bytes.slice(0); /* pdf.js takes ownership of the buffer it is given */
+      return ensureLib().then(function () {
+        return openBytes(forPdf, 'new');
+      }).then(function (doc) {
+        return put('book', bytes.buffer).then(function () {
+          return { name: file.name || 'book.pdf', pages: doc.numPages, size: file.size || bytes.length };
+        });
+      });
+    });
+  }
+
+  function bytesOf() {
+    return get('book').then(function (b) { return b ? new Uint8Array(b) : null; });
+  }
+
+  function ensureOpen() {
+    if (docRef) return Promise.resolve(docRef);
+    return bytesOf().then(function (bytes) {
+      if (!bytes) throw new Error('nofile');
+      return openBytes(bytes, 'stored');
+    });
+  }
+
+  function pageTexts(pages) {
+    return ensureOpen().then(function (doc) {
+      var todo = pages.filter(function (n) { return !textCache[n] && n >= 1 && n <= doc.numPages; });
+      var chain = Promise.resolve();
+      todo.forEach(function (n) {
+        chain = chain.then(function () {
+          return doc.getPage(n).then(function (p) { return p.getTextContent(); }).then(function (tc) {
+            textCache[n] = linesOf(tc);
+          })['catch'](function () { textCache[n] = []; });
+        });
+      });
+      return chain.then(function () {
+        return pages.map(function (n) { return { n: n, lines: textCache[n] || [] }; });
+      });
+    });
+  }
+
+  function pageText(n) {
+    return pageTexts([n]).then(function (r) { return r[0]; });
+  }
+
+  function forget() {
+    docRef = null; docKey = ''; textCache = {};
+    return del('book');
+  }
+
+  return {
+    inspect: inspect,
+    pageTexts: pageTexts,
+    pageText: pageText,
+    bytesOf: bytesOf,
+    forget: forget,
+    ensureLib: ensureLib
   };
 })();
 /* أمنية — views part 1: shell, home, wizard, plan */
@@ -1243,7 +1474,7 @@ window.OMUI = (function () {
 
   function progress(pct, label) {
     return '<div class="om-prog"><div class="om-prog-row"><span>' + esc(label) + '</span>' +
-      '<span class="om-prog-pct">' + S.ar(Math.round(pct)) + '٪</span></div>' +
+      '<span class="om-prog-pct">' + S.ar(Math.round(pct)) + '%</span></div>' +
       '<div class="om-track"><div class="om-fill' + (pct > 0 ? ' om-fill--knob' : '') + '" style="width:' + pct + '%"></div></div></div>';
   }
 
@@ -1295,7 +1526,7 @@ window.OMUI = (function () {
       h += '<div class="om-pc-top"><div><div class="om-pc-k">خطتك الحالية</div>' +
         '<h2 class="om-pc-t">' + esc(plan.title) + '</h2>' +
         '<p class="om-pc-m">' + S.ar(plan.covered) + ' صفحة • ' + S.ar(plan.sessions.length) + ' جلسة • تخلص ' + esc(finishLabel(plan.finish)) + '</p></div>' +
-        '<span class="om-chip">' + S.ar(ps.pct) + '٪</span></div>';
+        '<span class="om-chip">' + S.ar(ps.pct) + '%</span></div>';
       h += '<div class="om-pc-mid"><div class="om-track"><div class="om-fill" style="width:' + ps.pct + '%"></div></div>' +
         '<span class="om-pc-n">' + ltr(S.ar(ps.done) + ' / ' + S.ar(ps.total)) + '</span></div>';
       if (nx) {
@@ -1319,7 +1550,7 @@ window.OMUI = (function () {
 
     h += '<div class="om-grid2">';
     h += '<button class="om-tile" data-a="go" data-to="weak"><span class="om-tile-i">' + ic('chart') + '</span>' +
-      '<b>نقاط الضعف</b><span>' + (st.answered ? S.ar(st.pct) + '٪ · ' + esc(st.trend) : 'لسه محتاجة كويز') + '</span></button>';
+      '<b>نقاط الضعف</b><span>' + (st.answered ? S.ar(st.pct) + '% · ' + esc(st.trend) : 'لسه محتاجة كويز') + '</span></button>';
     h += '<button class="om-tile" data-a="go" data-to="map"><span class="om-tile-i">' + ic('map') + '</span>' +
       '<b>خريطة الفصل</b><span>Body Temperature</span></button>';
     h += '<button class="om-tile om-tile--wide" data-a="go" data-to="explain"><span class="om-tile-i">' + ic('bulb') + '</span>' +
@@ -1339,6 +1570,22 @@ window.OMUI = (function () {
 
   function wizardPct(w) { return Math.round((w.step / 5) * 100); }
 
+  var STEP_META = [
+    { t: 'المادة والكتاب', s: 'اختار المادة والكتاب اللي هتذاكر منه' },
+    { t: 'الصفحات', s: 'من صفحة كام لصفحة كام' },
+    { t: 'الإيقاع', s: 'كام صفحة في الساعة، وكام ساعة في اليوم' },
+    { t: 'وقتك', s: 'نافذة الوقت، وطول الجلسة، والراحة' },
+    { t: 'المراجعة', s: 'اتأكد من كل حاجة قبل ما نعمل الخطة' }
+  ];
+
+  function wizardPct(w) { return Math.round((w.step / 5) * 100); }
+
+  function canNext(w) {
+    if (w.step === 2) return S.selectedPages(w).length > 0;
+    return true;
+  }
+
+  /* one scrolling page: finished steps stay on screen with a gold check */
   function vWizard() {
     var w = S.state.wizard;
     var h = '';
@@ -1347,18 +1594,21 @@ window.OMUI = (function () {
     h += progress(wizardPct(w), 'تقدّم إعداد الخطة');
     h += '<div class="om-wrap" style="padding-top:2px">';
 
-    if (w.step === 1) h += step1(w);
-    else if (w.step === 2) h += step2(w);
-    else if (w.step === 3) h += step3(w);
-    else if (w.step === 4) h += step4(w);
-    else h += step5(w);
+    for (var s = 1; s <= w.step; s++) {
+      var done = s < w.step;
+      h += '<section class="om-stepblk' + (done ? ' om-stepblk--done' : '') + '" id="om-step-' + s + '">';
+      h += '<button class="om-stepbtn" data-a="wiz-goto" data-v="' + s + '"' + (done ? '' : ' disabled') + '>' +
+        stepHead(s, STEP_META[s - 1].t, STEP_META[s - 1].s, done) + '</button>';
+      h += '<div class="om-stepbody">' + stepBody(s, w) + '</div>';
+      h += '</section>';
+    }
 
     h += '</div><div class="om-gap-l"></div></div></div>';
 
     h += '<div class="om-bar">';
     if (w.step > 1) h += '<button class="om-btn om-btn--ghost om-btn--flat" data-a="wiz-back">رجوع</button>';
     if (w.step < 5) {
-      h += '<button class="om-btn" data-a="wiz-next"' + (w.step === 1 && !w.title.trim() ? ' disabled' : '') + '>التالي' + ic('chev') + '</button>';
+      h += '<button class="om-btn" data-a="wiz-next"' + (canNext(w) ? '' : ' disabled') + '>التالي' + ic('chev') + '</button>';
     } else {
       h += '<button class="om-btn" data-a="gen-plan">' + ic('spark') + 'اعمل الخطة</button>';
     }
@@ -1366,27 +1616,51 @@ window.OMUI = (function () {
     return h;
   }
 
+  function stepBody(n, w) {
+    if (n === 1) return step1(w);
+    if (n === 2) return step2(w);
+    if (n === 3) return step3(w);
+    if (n === 4) return step4(w);
+    return step5(w);
+  }
+
   function step1(w) {
-    var b = S.book(w.book);
-    var h = stepHead(1, 'اختار المادة والكتاب', 'اسم الخطة، والمادة اللي هتذاكرها');
+    var b = S.bookInfo(w);
+    var busy = S.state.ui.busy === 'pdf';
+    var h = '';
     h += '<div class="om-card"><div class="om-field"><label>اسم الخطة</label>' +
       '<input type="text" data-bind="title" value="' + esc(w.title) + '" placeholder="مثال: مراجعة الحرارة قبل الامتحان" maxlength="60"></div>' +
       '<div style="margin-top:10px"><button class="om-pick om-pick--on" data-a="pick-book">' +
       '<span class="om-pick-i">' + ic('book') + '</span>' +
-      '<span class="om-pick-t"><b>المادة والكتاب</b><span>' + esc(b.subject) + ' · ' + esc(b.title) + '</span></span>' +
+      '<span class="om-pick-t">' +
+      (b.kind === 'pdf' ? '<em class="om-pick-k">كتابك المرفوع</em>' : '') +
+      '<b' + (b.kind === 'pdf' ? ' style="direction:ltr;text-align:right;font-size:12.5px"' : '') + '>' + esc(b.title) + '</b>' +
+      '<span>' + (b.kind === 'pdf'
+        ? S.ar(b.pages) + ' صفحة • بيتقرأ من جهازك'
+        : esc(b.subject) + ' · ' + S.ar(b.pages) + ' صفحة') + '</span></span>' +
       '<span class="om-pick-c">' + ic('chev') + '</span></button></div>' +
-      '<p class="om-hint om-hint--tight">' + S.ar(b.pages) + ' صفحة في الفصل، كلها من كتابك.</p></div>';
+      '<div class="om-pc-btns" style="margin-top:10px">' +
+      '<button class="om-btn om-btn--sm om-btn--ghost" data-a="book-upload"' + (busy ? ' disabled' : '') + '>' + ic('plus') + (busy ? 'بقرأ الملف…' : 'ارفع كتابك PDF') + '</button>' +
+      (b.kind === 'pdf' ? '<button class="om-btn om-btn--sm om-btn--ghost om-btn--flat" data-a="book-clear">شيل الملف</button>' : '') +
+      '</div>' +
+      '<input type="file" accept="application/pdf,.pdf" id="om-bookfile" class="om-hidden">' +
+      (S.state.ui.pdfErr
+        ? '<p class="om-hint om-hint--tight" style="color:var(--red)">' + esc(S.state.ui.pdfErr) + '</p>'
+        : '<p class="om-hint om-hint--tight">الملف بيتقرأ على جهازك بس — مفيش حاجة بتترفع على أي سيرفر.</p>') +
+      '</div>';
     return h;
   }
 
   function step2(w) {
     var pages = S.selectedPages(w);
-    var learnedCount = S.range(1, 24).filter(function (p) { return S.isLearned(p); }).length;
-    var h = stepHead(2, 'اختار الصفحات', 'من صفحة كام لصفحة كام');
+    var max = S.pagesMax(w);
+    var learnedCount = S.range(1, max).filter(function (p) { return S.isLearned(p); }).length;
+    var h = '';
     h += '<div class="om-card">';
     h += '<div class="om-two">' +
-      '<div class="om-field om-field--num"><label>من صفحة</label><input type="number" inputmode="numeric" min="1" max="24" data-bind="from" value="' + w.from + '"></div>' +
-      '<div class="om-field om-field--num"><label>لصفحة</label><input type="number" inputmode="numeric" min="1" max="24" data-bind="to" value="' + w.to + '"></div></div>';
+      '<div class="om-field om-field--num"><label>من صفحة</label><input type="number" inputmode="numeric" min="1" max="' + max + '" data-bind="from" value="' + w.from + '"></div>' +
+      '<div class="om-field om-field--num"><label>لصفحة</label><input type="number" inputmode="numeric" min="1" max="' + max + '" data-bind="to" value="' + w.to + '"></div></div>';
+    h += '<p class="om-hint om-hint--tight">الكتاب فيه ' + S.ar(max) + ' صفحة.</p>';
     h += '<div style="margin-top:12px">' + toggleRow(w.unlearned, 'toggle:unlearned', 'الصفحات غير المشروحة بس', 'هيخلّي عندك ' + S.ar(pages.length) + ' صفحة') + '</div>';
     h += '<p class="om-hint om-hint--tight">' + (learnedCount ? 'علّمت ' + S.ar(learnedCount) + ' صفحة إنها مفهومة من قبل.' : 'لسه معلّمتش أي صفحة إنها مفهومة.') + '</p>';
     h += '</div>';
@@ -1397,12 +1671,12 @@ window.OMUI = (function () {
   }
 
   function step3(w) {
-    var b = S.book(w.book);
-    var h = stepHead(3, 'حدد الإيقاع', 'بتذاكر كام صفحة في الساعة، وكام ساعة في اليوم');
+    var b = S.bookInfo(w);
+    var h = '';
     var paces = [
-      { v: 3, t: 'هادئ', s: '٣ صفحات/ساعة' },
-      { v: 5, t: 'متوازن', s: '٥ صفحات/ساعة' },
-      { v: 8, t: 'سريع', s: '٨ صفحات/ساعة' }
+      { v: 3, t: 'هادئ', s: '3 صفحات/ساعة' },
+      { v: 5, t: 'متوازن', s: '5 صفحات/ساعة' },
+      { v: 8, t: 'سريع', s: '8 صفحات/ساعة' }
     ];
     h += '<div class="om-card"><div class="om-card-t">سرعة المذاكرة</div><div class="om-opts">';
     paces.forEach(function (p) {
@@ -1412,23 +1686,52 @@ window.OMUI = (function () {
     });
     h += '</div><p class="om-hint om-hint--tight">السرعة بتحدد عدد الصفحات في الجلسة، مش عدد الجلسات.</p></div>';
 
-    h += '<div class="om-card"><div class="om-card-t">ساعات المذاكرة في اليوم</div>' +
+    h += '<div class="om-card"><div class="om-card-t">أقصى ساعات المذاكرة في اليوم</div>' +
       '<div class="om-stepr">' +
       '<button class="om-stepr-b" data-a="hours-inc"' + (w.hours >= 8 ? ' disabled' : '') + '>' + ic('plus') + '</button>' +
       '<div class="om-stepr-v"><b>' + S.ar(w.hours) + '</b><span>ساعة في اليوم</span></div>' +
       '<button class="om-stepr-b" data-a="hours-dec"' + (w.hours <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button>' +
       '</div>' +
-      '<p class="om-hint om-hint--tight">عندك ' + S.ar(S.selectedPages(w).length) + ' صفحة في الخطة، وبالسرعة دي هتخلص في ' +
-      daysWord(Math.max(1, Math.ceil(S.selectedPages(w).length / Math.max(1, Math.round(w.pace * w.hours))))) + ' تقريبًا.</p></div>';
+      '<p class="om-hint om-hint--tight">' + winHint(w) + '</p></div>';
     return h;
   }
 
+  function winMin(w) {
+    var a = S.parseHM(w.start), b = S.parseHM(w.end || w.start);
+    var m = b > a ? b - a : (1440 - a + b);
+    return m > 0 ? m : 60;
+  }
+
+  function winHint(w) {
+    var gap = w.style === 'breaks' ? w.brk : 0;
+    var block = w.len + gap;
+    var fit = Math.max(1, Math.floor((winMin(w) + gap) / block));
+    var cap = Math.max(1, Math.floor((w.hours * 60 + gap) / block));
+    return 'نافذتك ' + hoursWord(winMin(w)) + ' في اليوم = ' + sessWord(Math.min(fit, cap)) + ' كل يوم.';
+  }
+
+  function hoursWord(min) {
+    var h = Math.round((min / 60) * 10) / 10;
+    if (h === 1) return 'ساعة';
+    if (h === 2) return 'ساعتين';
+    return S.ar(h) + ' ساعات';
+  }
+
+  function sessWord(n) {
+    if (n === 1) return 'جلسة واحدة';
+    if (n === 2) return 'جلستين';
+    if (n <= 10) return S.ar(n) + ' جلسات';
+    return S.ar(n) + ' جلسة';
+  }
+
   function step4(w) {
-    var h = stepHead(4, 'وقتك', 'امتى بتبدأ، وطول الجلسة، والراحة');
+    var h = '';
     var lens = [25, 50, 90];
-    h += '<div class="om-card"><div class="om-card-t">ميعاد بداية المذاكرة</div>' +
-      '<div class="om-field"><label>تبدأ الساعة</label><input type="time" data-bind="start" value="' + esc(w.start) + '"></div>' +
-      '<p class="om-hint om-hint--tight">يعني ' + clockA(S.parseHM(w.start)) + '، والجلسات هتتوزع من الميعاد ده كل يوم.</p></div>';
+    h += '<div class="om-card"><div class="om-card-t">نافذة وقت المذاكرة</div>' +
+      '<div class="om-two">' +
+      '<div class="om-field"><label>من</label><input type="time" data-bind="start" value="' + esc(w.start) + '"></div>' +
+      '<div class="om-field"><label>لـ</label><input type="time" data-bind="end" value="' + esc(w.end || '21:00') + '"></div></div>' +
+      '<p class="om-hint om-hint--tight">' + winHint(w) + '</p></div>';
 
     h += '<div class="om-card"><div class="om-card-t">طول الجلسة</div><div class="om-opts">';
     lens.forEach(function (l) {
@@ -1455,14 +1758,14 @@ window.OMUI = (function () {
 
   function step5(w) {
     var plan = S.buildPlan(w);
-    var h = stepHead(5, 'راجع قبل ما نعمل الخطة', 'اتأكد إن كل حاجة زي ما تحب');
+    var h = '';
     h += '<div class="om-card"><div class="om-card-t">شكل الخطة</div>' +
       '<div class="om-seg">' +
       '<button class="om-seg-b' + (w.format === 'day' ? ' om-seg-b--on' : '') + '" data-a="set-format" data-v="day">خطة يوم</button>' +
       '<button class="om-seg-b' + (w.format === 'week' ? ' om-seg-b--on' : '') + '" data-a="set-format" data-v="week">خطة أسبوع</button>' +
       '</div>' +
       '<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)">' +
-      toggleRow(w.finalReview, 'toggle:finalReview', 'ضيف مراجعة نهائية', 'جلسة أخيرة بتراجع كل الصفحات') +
+      toggleRow(w.finalReview, 'toggle:finalReview', 'ضيف مراجعة نهائية', 'بترجّع الصفحات اللي خلصتها للمراجعة') +
       '</div></div>';
 
     h += '<div class="om-sum" style="margin-top:12px">' +
@@ -1507,13 +1810,13 @@ window.OMUI = (function () {
         '<span class="om-chip' + (gi === 0 ? '' : ' om-chip--muted') + '">' + esc(S.relDay(g.date)) + '</span></div>';
       g.sessions.forEach(function (s) {
         h += '<button class="om-sess' + (s.done ? ' om-sess--done' : '') + (nx && nx.i === s.i ? ' om-sess--next' : '') + '" data-a="start-session" data-v="' + s.i + '">';
-        h += '<span class="om-sess-time"><b>' + ltr(esc(S.fmtClockLatn(s.start))) + '</b><span>' + S.ar(s.len) + ' دقيقة</span></span>';
-        h += '<span class="om-sess-mid"><b>' + (s.review ? 'مراجعة نهائية' : 'جلسة ' + S.ar(s.i) + ' • صفحات ' + pgs(s.from, s.to)) + '</b>' +
-          '<span>' + (s.review ? 'كل الصفحات' : 'من ' + S.ar(s.from) + ' لـ ' + S.ar(s.to)) + '</span></span>';
+        h += '<span class="om-sess-time"><b>' + ltr(esc(S.fmtClockLatn(s.start))) + '</b><span>' + S.ar(s.len) + ' min</span></span>';
+        h += '<span class="om-sess-mid"><b>' + (s.review ? 'مراجعة نهائية' : 'جلسة ' + S.ar(s.i) + ': من ' + S.ar(s.from) + '–' + S.ar(s.to)) + '</b>' +
+          '<span>' + (s.review ? 'كل الصفحات' : 'Pages ' + ltr(S.ar(s.from) + '–' + S.ar(s.to))) + '</span></span>';
         h += '<span class="om-sess-go' + (s.done ? ' om-sess-go--done' : '') + '">' + (s.done ? ic('check') : icf('play')) + '</span>';
         h += '</button>';
         if (s.gap > 0 && s !== g.sessions[g.sessions.length - 1]) {
-          h += '<div style="text-align:center"><span class="om-brk">' + ic('timer') + 'راحة <b>' + S.ar(s.gap) + ' دقايق</b> • ' +
+          h += '<div class="om-brkrow"><span class="om-brk">' + ic('timer') + 'Break Timer: ' + S.ar(s.gap) + ' min • ' +
             ltr(esc(S.fmtClockLatn(s.brkFrom) + ' – ' + S.fmtClockLatn(s.brkTo))) + '</span></div>';
         }
       });
@@ -1692,15 +1995,16 @@ window.OMUI = (function () {
     h += '<div class="om-scroll" style="flex:1 1 auto"><div class="om-inner"><div class="om-wrap" style="padding-top:2px">';
 
     h += '<div class="om-card om-statcard">' +
-      ring(st.pct, 116, 9, null, '<b>' + U.ltr(S.ar(st.pct) + '٪') + '</b><span>الحالة</span><em>' + esc(st.trend) + '</em>') +
+      ring(st.pct, 116, 9, null, '<b>' + U.ltr(S.ar(st.pct) + '%') + '</b><span>الحالة</span><em>' + esc(st.trend) + '</em>') +
       '<div class="om-leg">' +
       legRow('صح', st.right) + legRow('غلط', st.wrong) + legRow('أسئلة', st.answered) + legRow('صفحات محتاجة مراجعة', st.weakPages.length) +
       '</div></div>';
 
     if (!st.answered) {
       h += '<div class="om-empty" style="margin-top:10px"><div class="om-empty-i">' + ic('target') + '</div>' +
-        '<b>ابدأ كويز ٢٠ سؤال</b><span>على فصل حرارة الجسم، وهنطلع لك الصفحات اللي محتاجة مراجعة.</span></div>' +
-        '<div class="om-gap"></div><button class="om-btn" data-a="quiz-all">' + ic('play') + 'ابدأ الكويز</button>';
+        '<b>ابدأ كويز 20 سؤال</b><span>على فصل حرارة الجسم، وهنطلع لك الصفحات اللي محتاجة مراجعة.</span></div>' +
+        '<div class="om-gap"></div><button class="om-btn" data-a="quiz-all">' + ic('play') + 'ابدأ الكويز</button>' +
+        (S.bookInfo().kind === 'pdf' ? '<p class="om-hint" style="margin-top:10px">الكويز المبني جوه أمنية على فصل حرارة الجسم، وأرقام صفحاته بتاعة الفصل ده.</p>' : '');
       h += '<div class="om-gap-l"></div></div></div></div>';
       return h;
     }
@@ -1730,7 +2034,7 @@ window.OMUI = (function () {
         h += '<div class="om-pcard">';
         h += '<div class="om-pcard-h"><b>صفحة ' + S.ar(n) + ' • <span style="direction:ltr;display:inline-block">' + esc(pd ? pd.t : '') + '</span></b>' +
           '<button class="om-link" data-a="page-mistakes" data-v="' + n + '">شوف الأخطاء</button></div>';
-        h += '<div class="om-pcard-s"><i class="ok">' + S.ar(ps.right) + ' صح</i> • <i class="no">' + S.ar(ps.wrong) + ' غلط</i> • ' + U.ltr(S.ar(ps.pct) + '٪') + '</div>';
+        h += '<div class="om-pcard-s"><i class="ok">' + S.ar(ps.right) + ' صح</i> • <i class="no">' + S.ar(ps.wrong) + ' غلط</i> • ' + U.ltr(S.ar(ps.pct) + '%') + '</div>';
         h += '<div class="om-pcard-b">' +
           '<button class="om-mini" data-a="quiz-page" data-v="' + n + '">' + ic('target') + 'اعمل كويز مراجعة</button>' +
           '<button class="om-mini om-mini--green' + (learned ? ' on' : '') + '" data-a="learn-page" data-v="' + n + '">' + ic('check') + (learned ? 'مفهومة' : 'فهمتها') + '</button>' +
@@ -1770,7 +2074,7 @@ window.OMUI = (function () {
       var pct = total ? Math.round((q.right / total) * 100) : 0;
       h += '<div class="om-scroll"><div class="om-inner">' + topbar('نتيجة الكويز', q.mode === 'page' ? 'صفحة ' + S.ar(q.page) : 'فصل حرارة الجسم');
       h += '<div class="om-score"><div class="om-score-n">' + U.ltr(S.ar(q.right) + '<span> / ' + S.ar(total) + '</span>') + '</div>' +
-        '<div class="om-score-t">' + U.ltr(S.ar(pct) + '٪') + ' صح • ' + esc(pct >= 80 ? 'ممتاز' : pct >= 50 ? 'كويس، كمّل' : 'محتاج مراجعة') + '</div></div>';
+        '<div class="om-score-t">' + U.ltr(S.ar(pct) + '%') + ' صح • ' + esc(pct >= 80 ? 'ممتاز' : pct >= 50 ? 'كويس، كمّل' : 'محتاج مراجعة') + '</div></div>';
       h += '<div class="om-wrap" style="margin-top:16px"><div class="om-card">' +
         '<div class="om-leg-r"><span>إجابات صح</span><b style="color:var(--green)">' + S.ar(q.right) + '</b></div>' +
         '<div class="om-leg-r"><span>إجابات غلط</span><b style="color:var(--red)">' + S.ar(q.wrong) + '</b></div>' +
@@ -1895,6 +2199,12 @@ window.OMUI = (function () {
       '<input type="file" accept="image/*" id="om-wallfile" class="om-hidden">' +
       '<p class="om-hint om-hint--tight">الخلفية بتظهر مخففة ورا هوم والشاشة الخطة، عشان الكلام يفضل مقروء.</p></div></div>';
 
+    h += '<div class="om-set-sec"><div class="om-set-h">الكتاب</div><div class="om-card">' +
+      '<div class="om-kv"><b>الشغال دلوقتي</b><span style="max-width:58%;text-align:left">' + esc(S.bookInfo(st.wizard).title) + '</span></div>' +
+      '<div class="om-kv"><b>عدد الصفحات</b><span>' + S.ar(S.pagesMax(st.wizard)) + '</span></div>' +
+      '<div class="om-kv"><b>المصدر</b><span>' + (st.wizard.bookSrc === 'pdf' ? 'ملف على جهازك' : 'الفصل المبني جوه أمنية') + '</span></div>' +
+      '</div></div>';
+
     h += '<div class="om-set-sec"><div class="om-set-h">البيانات</div><div class="om-card">' +
       '<div class="om-kv"><b>الخطة</b><span>' + (st.plan ? esc(st.plan.title) : 'مفيش') + '</span></div>' +
       '<div class="om-kv"><b>إجابات الكويز</b><span>' + S.ar(S.stats().answered) + ' سؤال</span></div>' +
@@ -1903,7 +2213,7 @@ window.OMUI = (function () {
       '</div></div>';
 
     h += '<div class="om-set-sec"><div class="om-set-h">عن التطبيق</div><div class="om-card">' +
-      '<div class="om-kv"><b>أمنية</b><span>نسخة ٣</span></div>' +
+      '<div class="om-kv"><b>أمنية</b><span>نسخة 3</span></div>' +
       '<div class="om-kv"><b>الفصل</b><span>Body Temperature • ' + S.ar(OM.book.length) + ' صفحة • ' + S.ar(OM.quiz.length) + ' سؤال</span></div>' +
       '<div class="om-kv"><b>الشغل أوفلاين</b><span>شغال</span></div></div></div>';
 
@@ -1911,20 +2221,11 @@ window.OMUI = (function () {
     return h;
   }
 
-  /* Resolve asset paths against the document, not the stylesheet. The wallpaper
-     is applied through a CSS custom property consumed inside styles.css, so a
-     relative url() would resolve to assets/assets/... and 404. */
-  function absURL(p) {
-    if (!p) return p;
-    if (/^(data:|blob:|https?:|file:)/i.test(p)) return p;
-    try { return new URL(p, document.baseURI).href; } catch (e) { return p; }
-  }
-
   function wallURL() {
     if (S.state.ui.wall === 'custom' && S.state.ui.wallSrc) return S.state.ui.wallSrc;
-    if (window.__OMNIA_WALL_URL) return absURL(window.__OMNIA_WALL_URL);
+    if (window.__OMNIA_WALL_URL) return window.__OMNIA_WALL_URL;
     var base = (window.__OMNIA_ASSETS || './assets/');
-    return absURL(base + 'wall-default.jpg');
+    return base + 'wall-default.jpg';
   }
 
   /* ---------------- sheets ---------------- */
@@ -1933,13 +2234,16 @@ window.OMUI = (function () {
     if (!sh) return '';
     var inner = '';
     if (sh.type === 'book') {
-      inner = '<h3>اختار المادة والكتاب</h3><p>الفصل اللي عندك دلوقتي في أمنية.</p>';
+      var cur = S.bookInfo(S.state.wizard);
+      inner = '<h3>المادة والكتاب</h3><p>' + (cur.kind === 'pdf' ? 'شغال على الملف اللي رفعته.' : 'الفصل اللي عندك دلوقتي في أمنية.') + '</p>';
+      inner += '<button class="om-sheet-row" data-a="book-upload"><b>ارفع كتابك PDF<br><span style="font-weight:500">من جهازك، وبيتقرأ أوفلاين</span></b>' + ic('plus') + '</button>';
       S.BOOKS.forEach(function (b) {
-        inner += '<button class="om-sheet-row' + (S.state.wizard.book === b.id ? ' om-sheet-row--on' : '') + '" data-a="set-book" data-v="' + b.id + '">' +
+        var on = S.state.wizard.bookSrc !== 'pdf' && S.state.wizard.book === b.id;
+        inner += '<button class="om-sheet-row' + (on ? ' om-sheet-row--on' : '') + '" data-a="set-book" data-v="' + b.id + '">' +
           '<b>' + esc(b.subject) + '<br><span style="font-weight:500">' + esc(b.title) + '</span></b>' +
-          '<span>' + S.ar(b.pages) + ' صفحة</span>' + (S.state.wizard.book === b.id ? ic('check') : '') + '</button>';
+          '<span>' + S.ar(b.pages) + ' صفحة</span>' + (on ? ic('check') : '') + '</button>';
       });
-      inner += '<p class="om-hint" style="margin-top:10px">كتب تانية هتتضاف بعدين، الفصل ده كفاية تبدأ بيه.</p>';
+      inner += '<p class="om-hint" style="margin-top:10px">الفصل المبني جوه أمنية هو اللي عليه الكويز وخريطة الفصل. أي كتاب ترفعه بيشتغل مع الخطة والشرح.</p>';
     } else if (sh.type === 'page') {
       inner = '<h3>اختار الصفحة</h3><p>' + S.ar(OM.book.length) + ' صفحة في الفصل.</p>';
       OM.book.forEach(function (p) {
@@ -2020,11 +2324,6 @@ window.OMUI = (function () {
     }
     app.classList.add('om-app--wall');
     var url = ui.wall === 'custom' && ui.wallSrc ? ui.wallSrc : (window.__OMNIA_WALL_URL || ((window.__OMNIA_ASSETS || './assets/') + 'wall-default.webp'));
-    /* absolute, because the value is used inside styles.css and a relative url()
-       would resolve against the stylesheet (assets/assets/...) and 404 */
-    if (url && !/^(data:|blob:|https?:|file:)/i.test(url)) {
-      try { url = new URL(url, document.baseURI).href; } catch (e) {}
-    }
     app.style.setProperty('--wall-img', 'url("' + url + '")');
   }
 
@@ -2065,6 +2364,47 @@ window.OMUI = (function () {
       var sc = app.querySelector('.om-scroll');
       if (sc) sc.scrollTop = 0;
     }
+  }
+
+  function scrollToStep(n) {
+    if (!app) return;
+    var el = app.querySelector('#om-step-' + n);
+    var sc = app.querySelector('.om-scroll');
+    if (!el || !sc) return;
+    var top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    sc.scrollTop = Math.max(0, top - 8);
+  }
+
+  /* ---------------- book upload ---------------- */
+  function uploadBook(file) {
+    if (!file) return;
+    if (!window.OMP) {
+      S.state.ui.pdfErr = 'قارئ الـ PDF مش متحمّل.';
+      render(true);
+      return;
+    }
+    S.state.ui.busy = 'pdf';
+    S.state.ui.pdfErr = '';
+    S.save();
+    render(true);
+    window.OMP.inspect(file).then(function (info) {
+      var w = S.state.wizard;
+      w.bookSrc = 'pdf';
+      w.pdfName = info.name;
+      w.pdfPages = info.pages;
+      w.from = 1;
+      w.to = info.pages;
+      w.unlearned = false;
+      S.state.ui.busy = '';
+      S.save();
+      render(true);
+      scrollToStep(w.step);
+    })['catch'](function () {
+      S.state.ui.busy = '';
+      S.state.ui.pdfErr = 'مش قادر أقرأ الملف ده. جرّب PDF تاني (الملفات الممسوحة كصور مش بتنفع).';
+      S.save();
+      render(true);
+    });
   }
 
   function navBack() {
@@ -2170,7 +2510,9 @@ window.OMUI = (function () {
     }
     S.state.ai.busy = true;
     render();
-    S.askGemini(text, pages).then(function (raw) {
+    Promise.resolve(typeof pages === 'function' ? pages() : pages).then(function (list) {
+      return S.askGemini(text, list);
+    }).then(function (raw) {
       var out = S.splitPage(raw);
       S.state.ai.busy = false;
       aiPush({ role: 'ai', text: out.text, page: out.page });
@@ -2186,7 +2528,38 @@ window.OMUI = (function () {
     });
   }
 
+  /* ---------- pdf pages as ai context ---------- */
+  function pdfContext(text) {
+    var max = S.pagesMax(S.state.wizard);
+    var scan = S.range(1, Math.min(max, 80));
+    return window.OMP.pageTexts(scan).then(function (pages) {
+      var objs = pages.map(function (p) {
+        return { n: p.n, t: p.lines[0] || ('Page ' + p.n), lines: p.lines.slice(0, 40) };
+      }).filter(function (p) { return p.lines.length; });
+      var words = String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (x) { return x.length > 2; });
+      objs.forEach(function (p) {
+        var hay = p.lines.join(' ').toLowerCase();
+        p.score = words.reduce(function (a, x) { return a + (hay.indexOf(x) >= 0 ? 1 : 0); }, 0);
+      });
+      objs.sort(function (a, b) { return b.score - a.score; });
+      var top = objs.filter(function (p) { return p.score > 0; }).slice(0, 4);
+      if (!top.length) top = objs.slice(0, 3);
+      if (!top.length) throw new Error('nopdftext');
+      return top;
+    });
+  }
+
+  function isPdfBook() { return S.state.wizard.bookSrc === 'pdf' && S.state.wizard.pdfPages > 0; }
+
   function explainPage(n) {
+    if (isPdfBook()) {
+      aiAsk('اشرحلي الصفحة ' + n + ' ببساطة، ووضح أهم نقطة فيها.', function () {
+        return window.OMP.pageText(n).then(function (p) {
+          return [{ n: p.n, t: p.lines[0] || ('Page ' + p.n), lines: p.lines.slice(0, 40) }];
+        });
+      }, 'اشرحلي صفحة ' + n);
+      return;
+    }
     var pg = S.pageData(n);
     if (!pg) return;
     aiAsk('اشرحلي الصفحة ' + n + ' ببساطة، ووضح أهم نقطة فيها.',
@@ -2195,6 +2568,12 @@ window.OMUI = (function () {
   }
 
   function summarize() {
+    if (isPdfBook()) {
+      aiAsk('لخص اللي اتعلمته من الصفحات دي، وركز على النقط المهمة.', function () {
+        return pdfContext(S.state.wizard.title || 'body');
+      }, 'لخص اللي اتعلمته');
+      return;
+    }
     var st = S.stats();
     var pages = S.selectedPages(S.state.wizard).map(function (n) { return S.pageData(n); }).filter(Boolean).slice(0, 6);
     var extra = st.weakPages.map(function (n) { return S.pageData(n); }).filter(Boolean);
@@ -2249,7 +2628,8 @@ window.OMUI = (function () {
           var p = S.state.plan;
           S.state.wizard = {
             step: 1, title: p.title, book: p.book, from: p.from, to: p.to,
-            unlearned: false, pace: p.pace, hours: w.hours, start: p.start,
+            bookSrc: p.bookSrc || 'builtin', pdfName: w.pdfName, pdfPages: w.pdfPages,
+            unlearned: false, pace: p.pace, hours: w.hours, start: p.start, end: p.end || w.end,
             len: p.len, style: p.style, brk: p.gap || 10, format: p.format, finalReview: p.finalReview
           };
           S.save();
@@ -2262,12 +2642,26 @@ window.OMUI = (function () {
         S.save();
         go('home');
         return;
+      case 'wiz-goto':
+        if (+v < w.step) { w.step = +v; S.save(); render(); scrollToStep(w.step); }
+        return;
+      case 'book-upload':
+        var bf = app.querySelector('#om-bookfile');
+        if (bf) bf.click();
+        return;
+      case 'book-clear':
+        if (window.OMP) window.OMP.forget();
+        w.bookSrc = 'builtin'; w.pdfName = ''; w.pdfPages = 0;
+        w.from = 1; w.to = S.pagesMax(w);
+        S.save(); render(true); return;
       case 'pick-book':
         U.nav.sheet = { type: 'book' };
         render(true);
         return;
       case 'set-book':
         w.book = v;
+        w.bookSrc = 'builtin'; w.pdfName = ''; w.pdfPages = 0;
+        w.from = 1; w.to = S.book(v).pages;
         S.save();
         U.nav.sheet = null;
         render(true);
@@ -2291,13 +2685,13 @@ window.OMUI = (function () {
       case 'hours-inc': w.hours = Math.min(8, w.hours + 1); S.save(); render(true); return;
       case 'hours-dec': w.hours = Math.max(1, w.hours - 1); S.save(); render(true); return;
       case 'wiz-next':
-        if (w.step === 1 && !String(w.title || '').trim()) { w.title = 'خطة ' + S.book(w.book).title; }
+        if (w.step === 1 && !String(w.title || '').trim()) { w.title = 'خطة ' + S.bookInfo(w).title; }
         if (w.step === 2 && !S.selectedPages(w).length) { w.unlearned = false; }
         w.step = Math.min(5, w.step + 1);
-        S.save(); render(); return;
+        S.save(); render(); scrollToStep(w.step); return;
       case 'wiz-back':
         w.step = Math.max(1, w.step - 1);
-        S.save(); render(); return;
+        S.save(); render(); scrollToStep(w.step); return;
       case 'gen-plan':
         var plan = S.buildPlan(w);
         if (!plan) return;
@@ -2359,7 +2753,11 @@ window.OMUI = (function () {
         var text = box ? box.value.trim() : '';
         if (!text) return;
         box.value = '';
-        aiAsk(text, S.relevantPages(text, 4), text);
+        if (isPdfBook()) {
+          aiAsk(text, function () { return pdfContext(text); }, text);
+        } else {
+          aiAsk(text, S.relevantPages(text, 4), text);
+        }
         return;
       case 'weak-tab': U.weakTab(v); render(true); return;
       case 'quiz-all':
@@ -2466,9 +2864,10 @@ window.OMUI = (function () {
     if (!bind) return;
     var w = S.state.wizard;
     if (bind === 'title') { w.title = el.value; }
-    else if (bind === 'from') { w.from = Math.max(1, Math.min(24, parseInt(el.value, 10) || 1)); if (w.to < w.from) w.to = w.from; }
-    else if (bind === 'to') { w.to = Math.max(1, Math.min(24, parseInt(el.value, 10) || 1)); if (w.from > w.to) w.from = w.to; }
+    else if (bind === 'from') { var mx = S.pagesMax(w); w.from = Math.max(1, Math.min(mx, parseInt(el.value, 10) || 1)); if (w.to < w.from) w.to = w.from; }
+    else if (bind === 'to') { var mx2 = S.pagesMax(w); w.to = Math.max(1, Math.min(mx2, parseInt(el.value, 10) || 1)); if (w.from > w.to) w.from = w.to; }
     else if (bind === 'start') { w.start = el.value || '18:00'; }
+    else if (bind === 'end') { w.end = el.value || '21:00'; }
     else if (bind === 'aikey') { S.state.ai.key = el.value.trim(); }
     S.save();
     if (bind === 'title') {
@@ -2481,13 +2880,17 @@ window.OMUI = (function () {
     var el = e.target;
     if (!el || !el.getAttribute) return;
     var bind = el.getAttribute('data-bind');
-    if (bind === 'from' || bind === 'to') {
+    if (bind === 'from' || bind === 'to' || bind === 'start' || bind === 'end') {
       onInput(e);
       var sc = app.querySelector('.om-scroll');
       var pos = sc ? sc.scrollTop : 0;
       render(true);
       var ns = app.querySelector('.om-scroll');
       if (ns) ns.scrollTop = pos;
+      return;
+    }
+    if (el.id === 'om-bookfile') {
+      uploadBook(el.files && el.files[0]);
       return;
     }
     if (el.id === 'om-wallfile') {

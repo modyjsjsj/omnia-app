@@ -837,3 +837,17 @@
 .om-ring-c span { font-size: 9.5px; margin-top: 1px; }
 .om-ring-c em { font-size: 10px; margin-top: 2px; }
 .om-leg-r { padding: 6px 0; }
+
+/* ---- v3.2: single-scroll wizard, gold checks, uploaded book, plan card ---- */
+.om-stepblk { position: relative; }
+.om-stepblk + .om-stepblk { margin-top: 6px; border-top: 1px solid rgba(255,255,255,.055); }
+.om-stepblk--done .om-step-t h2 { color: rgba(255,255,255,.82); }
+.om-stepbtn { display: block; width: 100%; text-align: right; background: none; border: 0; padding: 0; cursor: default; font: inherit; color: inherit; }
+.om-stepblk--done .om-stepbtn { cursor: pointer; }
+.om-stepbody { padding-bottom: 10px; }
+.om-badge--done { background: var(--gold-soft-2); color: var(--gold); border: 1px solid var(--gold-line); }
+.om-pick-k { display: block; font-size: 10px; font-style: normal; font-weight: 700; color: var(--gold); letter-spacing: .2px; margin-bottom: 2px; }
+.om-brkrow { display: flex; justify-content: flex-start; padding: 2px 4px; }
+.om-hidden { display: none !important; }
+
+.om-sess-time span { white-space: nowrap; }
