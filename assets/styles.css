@@ -1209,3 +1209,51 @@
     background: rgba(242, 78, 102, .14); color: #F26A80;
     font-size: 11px; font-weight: 700;
 }
+
+/* ---- book header on the hub ---- */
+.om-bookcard { padding: 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); margin: 0 0 14px; }
+.om-bookcard-t { display: flex; align-items: center; gap: 10px; }
+.om-bookcard-i { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 11px; display: grid; place-items: center; background: rgba(245,179,51,.16); color: var(--gold-2); }
+.om-bookcard-i svg { width: 17px; height: 17px; }
+.om-bookcard-n { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.om-bookcard-n b { font-size: 13.5px; direction: ltr; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.om-bookcard-n span { font-size: 11.5px; color: var(--muted); }
+.om-bookcard-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); margin: 11px 0 12px; overflow: hidden; }
+.om-bookcard-bar div { height: 100%; background: var(--gold); border-radius: 99px; }
+.om-bookcard-a { display: flex; gap: 8px; }
+.om-bookcard-a .om-btn { flex: 1 1 0; }
+
+/* ---- session start ---- */
+.om-sess-quote { text-align: center; font-size: 13.5px; color: var(--ink-2); margin: 6px 0 22px; }
+.om-startbig {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    width: 190px; height: 190px; margin: 0 auto; border-radius: 50%;
+    background: radial-gradient(circle at 50% 35%, rgba(245,179,51,.22), rgba(245,179,51,.06));
+    border: 1px solid rgba(245,179,51,.55); color: var(--gold-2);
+}
+.om-startbig-i { width: 46px; height: 46px; border-radius: 50%; background: var(--gold); color: #1A1206; display: grid; place-items: center; }
+.om-startbig-i svg { width: 20px; height: 20px; }
+.om-startbig b { font-size: 15px; font-weight: 700; color: var(--gold-2); }
+.om-startbig span { font-size: 11.5px; color: var(--muted); }
+
+/* ---- explanation page sections ---- */
+.om-pgsec-h { font-size: 13px; font-weight: 700; color: var(--gold-2); margin: 14px 2px 10px; }
+.om-pgnum { font-size: 13.5px; font-weight: 700; color: var(--gold-2); margin: 18px 2px 8px; }
+.om-keylist { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; }
+.om-keyrow { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-size: 12.5px; }
+.om-keyrow svg { width: 14px; height: 14px; color: var(--green); flex: 0 0 auto; }
+.om-keyrow span { direction: ltr; }
+.om-sugg { display: flex; gap: 8px; overflow-x: auto; padding: 8px 14px 4px; }
+.om-sugg-b { flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.om-prompt-h { padding: 6px 16px 10px; font-size: 10.5px; color: var(--muted); text-align: center; }
+
+/* ---- wizard step counter ---- */
+.om-stepc { flex: 0 0 auto; padding: 4px 10px; border-radius: 99px; background: var(--gold-soft); color: var(--gold-2); font-size: 11px; font-weight: 700; }
+.om-opt i { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.om-opt--on i { color: rgba(0,0,0,.6); }
+.om-hist--btn { display: block; width: 100%; text-align: right; }
+.om-prompt { flex-wrap: wrap; }
+.om-prompt-h { flex: 0 0 100%; width: 100%; order: 9; }
+.om-jump { bottom: 168px; }
+.om-stephead .om-stepbtn { width: 100%; text-align: right; }
+.om-jump { bottom: 218px; }
