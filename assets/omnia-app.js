@@ -184,12 +184,18 @@ window.OMS = (function () {
     return h12 + ':' + pad(m) + ' ' + suffix;
   }
 
+  /* المدة بالساعات والدقايق. الفصل بنقطة مش بحرف الواو: الواو بين رقمين
+     بتتشابه مع حرف لاتيني (g) في الخط الصغير، والفاصل بيقرا أوضح.
+     وكل رقم معزول بـ bidi isolates عشان ترتيبه ما يتلخبطش في RTL */
+  function isoNumRaw(v) { return '\u2066' + String(v) + '\u2069'; }
   function fmtDur(min) {
-    if (min < 60) return ar(min) + ' دقيقة';
+    min = Math.max(0, Math.round(+min || 0));
+    if (min < 60) return isoNumRaw(ar(min)) + ' دقيقة';
     var h = Math.floor(min / 60), m = min % 60;
-    var out = ar(h) + ' ساعة';
-    if (h === 2) out = ar(2) + ' ساعتين';
-    if (m) out += ' و' + ar(m) + ' دقيقة';
+    var out;
+    if (h === 2) out = 'ساعتين';
+    else out = isoNumRaw(ar(h)) + (h === 1 ? ' ساعة' : ' ساعات');
+    if (m) out += ' · ' + isoNumRaw(ar(m)) + ' دقيقة';
     return out;
   }
 
