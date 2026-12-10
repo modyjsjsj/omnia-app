@@ -2378,3 +2378,27 @@ label.om-sheet-row { cursor: pointer; }
 .om-pf-stats > div { flex: 1 1 0; text-align: center; }
 .om-pf-stats b { display: block; font-size: 16px; font-weight: 700; color: var(--gold); }
 .om-pf-stats span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+/* ============ الإشعارات والامتحانات والتذكيرات ============ */
+.om-nt-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 14px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); }
+.om-nt-bar b { display: block; font-size: 18px; font-weight: 700; color: var(--gold); }
+.om-nt-bar span { display: block; font-size: 11px; color: var(--muted); }
+.om-nt { margin-top: 10px; padding: 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.om-nt.is-new { border-color: var(--gold-line); }
+.om-nt b { display: block; font-size: 13px; }
+.om-nt p { margin: 5px 0 0; font-size: 11.5px; color: var(--ink-2); line-height: 1.6; }
+.om-nt span { display: block; margin-top: 7px; font-size: 10.5px; color: var(--muted); }
+.om-ex { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.om-ex-d { width: 44px; flex: 0 0 auto; text-align: center; padding: 6px 0; border-radius: 10px; background: var(--gold-soft); }
+.om-ex-d b { display: block; font-size: 16px; font-weight: 700; color: var(--gold); }
+.om-ex-d span { display: block; font-size: 9.5px; color: var(--gold-2); }
+.om-ex-t b { display: block; font-size: 13px; }
+.om-ex-t span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.om-rem-hero { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 16px; border-radius: var(--r-lg); background: linear-gradient(180deg, var(--gold-soft), transparent 80%), var(--card); border: 1px solid var(--gold-line); }
+.om-rem-hero-i { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 11px; display: grid; place-items: center; background: var(--gold); color: #1a1408; }
+.om-rem-hero-i svg { width: 18px; height: 18px; }
+.om-rem-hero b { display: block; font-size: 13.5px; }
+.om-rem-hero span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.om-rem { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.om-rem b { display: block; font-size: 12.5px; }
+.om-rem span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 3px; }

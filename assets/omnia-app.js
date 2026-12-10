@@ -1,4 +1,4 @@
-window.__OMNIA_VER='33';
+window.__OMNIA_VER='34';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -7583,7 +7583,13 @@ window.OMEXP_PROMPT = (function () {
         return true;
       }
       case 'plan-approve':
-        if (S.state.plan) { S.state.plan.approved = true; S.state.ui.planSheet = 'approved'; S.save(); rr(); }
+        if (S.state.plan) {
+          S.state.plan.approved = true;
+          S.state.ui.planSheet = 'approved';
+          S.save();
+          if (window.OMEXTRA) window.OMEXTRA.notify('خطتك جاهزة', 'خطة «' + (S.state.plan.title || 'مذاكرة') + '» معتمدة وجلساتها جاهزة.');
+          rr();
+        }
         return true;
       case 'plan-del-sess': {
         var p = S.state.plan;
@@ -7767,6 +7773,177 @@ window.OMEXP_PROMPT = (function () {
   U.profile = vProfile;
   window.OMSET = { act: act };
 })();
+/* أمنية — الإشعارات والامتحانات والتذكيرات، من screens/prof-notifications-ar.md،
+   prof-exams-ar.md و prof-reminders-ar.md */
+(function () {
+  'use strict';
+  var S = window.OMS, T = window.OMT, U = window.OMUI;
+  var ic = U.ic, esc = U.esc, ltr = U.ltr;
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var FULL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  function rr() { if (window.Omnia) window.Omnia.render(); }
+  function dayTxt(ts) {
+    var d = new Date(ts);
+    return FULL[d.getDay()] + '، ' + S.ar(d.getDate()) + ' ' + MONTHS[d.getMonth()];
+  }
+  function st() {
+    var s = S.state;
+    if (!s.notifs) s.notifs = [];
+    if (!s.reminders) s.reminders = [];
+    if (!s.examList) s.examList = [];
+    if (!s.ui.rem) s.ui.rem = { title: '', body: '', at: '', repeat: 'none', link: 'none' };
+    return s;
+  }
+
+  /* ---------------- الإشعارات ---------------- */
+  function vNotifs() {
+    var s = st();
+    var list = s.notifs.slice().reverse();
+    var unread = list.filter(function (n) { return !n.read; }).length;
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('الإشعارات', 'تنبيهات الخطة، الامتحانات، والاشتراك.');
+    h += '<div class="om-nt-bar"><div><b>' + ltr(S.ar(unread)) + '</b><span>إشعارات غير مقروءة</span></div>' +
+      (unread ? '<button class="om-set-link" data-a="nt-read">تعليم الكل كمقروء</button>' : '') + '</div>';
+    if (!list.length) {
+      h += '<div class="om-pl-empty"><b>لا توجد إشعارات</b><span>لما يبدأ كتابك أو خطتك، الإشعار بيظهر هنا.</span></div>';
+    } else {
+      list.forEach(function (n) {
+        h += '<div class="om-nt' + (n.read ? '' : ' is-new') + '"><b dir="auto">' + esc(n.title) + '</b>' +
+          '<p dir="auto">' + esc(n.body) + '</p><span>' + dayTxt(n.at) + '</span></div>';
+      });
+    }
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ---------------- الامتحانات ---------------- */
+  function vExams() {
+    var s = st();
+    var up = s.examList.filter(function (e) { return !e.done; });
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('الامتحانات', 'جدول الامتحانات القادمة.');
+    h += '<div class="om-set-h2">الامتحانات القادمة</div>';
+    if (!up.length) {
+      h += '<div class="om-pl-empty"><b>لا توجد امتحانات قادمة حاليًا.</b><span>أضف امتحانك، وهيتحسب في خطتك وتذكيراتك.</span></div>';
+    } else {
+      up.forEach(function (e) {
+        h += '<div class="om-ex"><div class="om-ex-d"><b>' + ltr(S.ar(e.day)) + '</b><span>' + esc(e.mon || '') + '</span></div>' +
+          '<div class="om-ex-t"><b dir="auto">' + esc(e.title) + '</b><span>' + esc(e.subject || '') + '</span></div></div>';
+      });
+    }
+    h += '<div class="om-set-h2">كل الامتحانات</div>';
+    if (!s.examList.length) {
+      h += '<div class="om-pl-empty"><b>لا توجد امتحانات قادمة</b><span>لا توجد امتحانات قادمة حاليًا.</span></div>';
+    }
+    h += '<div class="om-gap"></div>';
+    h += '<div class="om-set-h2">إضافة امتحان</div><div class="om-set-card">' +
+      '<div class="om-field"><label>اسم الامتحان</label><input type="text" data-bind="extitle" value="' + esc(s.ui.exTitle || '') + '" placeholder="مثال: امتحان الفصل الثالث"></div>' +
+      '<div class="om-field" style="margin-top:8px"><label>التاريخ</label><input type="date" data-bind="exdate" value="' + esc(s.ui.exDate || '') + '"></div>' +
+      '<div class="om-pc-btns" style="margin-top:10px"><button class="om-btn om-btn--sm" data-a="ex-add">إضافة امتحان</button></div></div>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ---------------- التذكيرات ---------------- */
+  function vReminders() {
+    var s = st();
+    var r = s.ui.rem;
+    var perm = (window.Notification && Notification.permission) || 'default';
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('التذكيرات', 'نظّم تنبيهات المذاكرة وتابع كل جلسة بوضوح.');
+    h += '<div class="om-rem-hero"><div class="om-rem-hero-i">' + ic('clock') + '</div>' +
+      '<div><b>خليك ملتزم بميعادك</b><span>اسمح بإشعارات الجهاز لتنبيهات جلسات المذاكرة والراحة.</span></div></div>' +
+      '<button class="om-btn om-btn--sm' + (perm === 'granted' ? ' om-btn--ghost' : '') + '" data-a="rem-perm" style="margin-top:10px;width:100%">' +
+      (perm === 'granted' ? 'الإشعارات مسموحة' : 'السماح بالإشعارات') + '</button>';
+
+    h += '<div class="om-set-h2">تذكير جديد</div><div class="om-set-card">' +
+      '<div class="om-field"><label>العنوان</label><input type="text" data-bind="remtitle" value="' + esc(r.title) + '" placeholder="مثال: مراجعة الفصل الثالث"></div>' +
+      '<div class="om-field" style="margin-top:8px"><label>التفاصيل</label><input type="text" data-bind="rembody" value="' + esc(r.body) + '" placeholder="اختياري"></div>' +
+      '<div class="om-field" style="margin-top:8px"><label>وقت التذكير</label>' +
+      '<input type="datetime-local" data-bind="remat" value="' + esc(r.at) + '"></div>' +
+      '<p class="om-set-note">' + (r.at ? 'التذكير في ' + ltr(esc(r.at.replace('T', ' '))) : 'لم يتم اختيار تاريخ') + '</p>' +
+      '<div class="om-set-h2" style="margin-top:6px">التكرار</div><div class="om-set-chips">' +
+      [['none', 'بدون تكرار'], ['day', 'كل يوم'], ['week', 'كل أسبوع']].map(function (o) {
+        return '<button class="om-set-chip' + (r.repeat === o[0] ? ' is-on' : '') + '" data-a="rem-repeat" data-v="' + o[0] + '">' + o[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="om-set-h2" style="margin-top:6px">ربط التذكير بـ</div><div class="om-set-chips">' +
+      [['none', 'بدون ربط'], ['task', 'مهمة مذاكرة'], ['exam', 'امتحان']].map(function (o) {
+        return '<button class="om-set-chip' + (r.link === o[0] ? ' is-on' : '') + '" data-a="rem-link" data-v="' + o[0] + '">' + o[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="om-pc-btns" style="margin-top:12px"><button class="om-btn om-btn--sm" data-a="rem-add">إضافة تذكير</button></div>' +
+      '</div>';
+
+    h += '<div class="om-set-h2">تذكيراتك</div>';
+    if (!s.reminders.length) {
+      h += '<div class="om-pl-empty"><b>لا توجد تذكيرات</b><span>أنشئ تذكيرًا للبقاء على المسار.</span></div>';
+    } else {
+      s.reminders.slice().reverse().forEach(function (x) {
+        h += '<div class="om-rem"><div><b dir="auto">' + esc(x.title) + '</b>' +
+          '<span>' + ltr(esc(x.at.replace('T', ' '))) + (x.repeat === 'day' ? ' · كل يوم' : x.repeat === 'week' ? ' · كل أسبوع' : '') + '</span></div>' +
+          '<button class="om-pl-ib" data-a="rem-del" data-v="' + esc(x.id) + '" aria-label="حذف">' + ic('trash') + '</button></div>';
+      });
+    }
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  function act(name, v) {
+    var s = st();
+    switch (name) {
+      case 'nt-read':
+        (s.notifs || []).forEach(function (n) { n.read = 1; });
+        S.save(); rr(); return true;
+      case 'ex-add': {
+        var t = String(s.ui.exTitle || '').trim();
+        var d = String(s.ui.exDate || '');
+        if (!t || !d) return true;
+        var dt = new Date(d + 'T09:00:00');
+        s.examList.push({ id: 'ex' + Date.now().toString(36), title: t, day: dt.getDate(), mon: MONTHS[dt.getMonth()], date: d, done: 0 });
+        s.examList.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+        s.ui.exTitle = ''; s.ui.exDate = '';
+        S.save(); rr(); return true;
+      }
+      case 'rem-perm':
+        if (window.Notification && Notification.requestPermission) {
+          Notification.requestPermission().then(function (p) {
+            s.ui.notify = p === 'granted' ? 1 : 0;
+            S.save(); rr();
+          });
+        }
+        return true;
+      case 'rem-repeat':
+        s.ui.rem.repeat = v; S.save(); rr(); return true;
+      case 'rem-link':
+        s.ui.rem.link = v; S.save(); rr(); return true;
+      case 'rem-add': {
+        var r = s.ui.rem;
+        if (!String(r.title || '').trim() || !r.at) return true;
+        s.reminders.push({ id: 'rm' + Date.now().toString(36), title: r.title, body: r.body, at: r.at, repeat: r.repeat, link: r.link });
+        s.ui.rem = { title: '', body: '', at: '', repeat: 'none', link: 'none' };
+        S.save(); rr(); return true;
+      }
+      case 'rem-del':
+        s.reminders = s.reminders.filter(function (x) { return x.id !== v; });
+        S.save(); rr(); return true;
+    }
+    return false;
+  }
+
+  /* إشعار حقيقي لما يحصل حدث في التطبيق */
+  function notify(title, body) {
+    var s = S.state;
+    if (!s.notifs) s.notifs = [];
+    s.notifs.push({ title: title, body: body, at: Date.now(), read: 0 });
+    if (s.notifs.length > 60) s.notifs = s.notifs.slice(-60);
+    S.save();
+  }
+
+  U.notifications = vNotifs;
+  U.exams = vExams;
+  U.reminders = vReminders;
+  window.OMEXTRA = { act: act, notify: notify };
+})();
 /* أمنية — app shell, router and events */
 (function () {
   'use strict';
@@ -7811,6 +7988,9 @@ window.OMEXP_PROMPT = (function () {
     if (p === 'map') return U.map();
     if (p === 'settings') return U.settings();
     if (p === 'profile') return U.profile();
+    if (p === 'notifications') return U.notifications();
+    if (p === 'exams') return U.exams();
+    if (p === 'reminders') return U.reminders();
     if (p === 'hub') return U.hub();
     if (p === 'progress') return U.progress();
     if (p === 'session') return U.session();
@@ -7989,6 +8169,7 @@ window.OMEXP_PROMPT = (function () {
     (d.pages || []).forEach(function (p) { lines += (p.lines || []).length; });
     d.lines = lines;
     S.state.doc = d;
+    if (window.OMEXTRA) window.OMEXTRA.notify('كتابك جاهز للمذاكرة', '«' + String(d.name || '').replace(/\.pdf$/i, '') + '» جاهز. افتحه وقت ما تحب تبدأ.');
     var w = S.state.wizard;
     w.from = 1;
     w.to = Math.max(1, d.pages.length);
@@ -8290,6 +8471,7 @@ window.OMEXP_PROMPT = (function () {
   /* ---------------- actions ---------------- */
   function act(name, v, el) {
     var w = S.state.wizard;
+    if (window.OMEXTRA && window.OMEXTRA.act(name, v, el)) return;
     if (window.OMSET && window.OMSET.act(name, v, el)) return;
     if (window.OMPLAN && window.OMPLAN.act(name, v, el)) return;
     if (window.OMPROG && window.OMPROG.act(name, v, el)) return;
@@ -8982,6 +9164,11 @@ window.OMEXP_PROMPT = (function () {
     else if (bind === 'to') { var mx2 = S.pagesMax(w); w.to = Math.max(1, Math.min(mx2, parseInt(el.value, 10) || 1)); if (w.from > w.to) w.from = w.to; }
     else if (bind === 'start') { w.start = el.value || '18:00'; }
     else if (bind === 'end') { w.end = el.value || '21:00'; }
+    else if (bind === 'extitle') { S.state.ui.exTitle = el.value; }
+    else if (bind === 'exdate') { S.state.ui.exDate = el.value; }
+    else if (bind === 'remtitle') { S.state.ui.rem.title = el.value; S.save(); }
+    else if (bind === 'rembody') { S.state.ui.rem.body = el.value; S.save(); }
+    else if (bind === 'remat') { S.state.ui.rem.at = el.value; S.save(); render(true); }
     else if (bind === 'aikey') { S.state.ai.key = S.cleanKey(el.value); S.state.ai.status = null; }
     else if (bind === 'aivoice') { S.state.ai.voice = el.value || ''; }
     else if (bind === 'tutoragree') { if (!S.state.ai) S.state.ai = {}; S.state.ai.tutorAgree = !!el.checked; S.save(); }
