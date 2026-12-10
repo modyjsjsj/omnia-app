@@ -1,4 +1,4 @@
-window.__OMNIA_VER='30';
+window.__OMNIA_VER='31';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -7149,6 +7149,424 @@ window.OMEXP_PROMPT = (function () {
   U.progress = vProgress;
   window.OMPROG = { view: vProgress, act: act };
 })();
+/* أمنية — الخطة: شاشة الخطة + معالج ٥ خطوات + المسودة + الخطة المعتمدة.
+   الكلام كله منقول حرفيًا من المرجع: screens/plan-ar.md, plan-list-ar.md,
+   plan-wizard-step1..5-ar.md, plan-generated-ar.md, plan-draft-ar.md, plan-approved-ar.md */
+(function () {
+  'use strict';
+  var S = window.OMS, T = window.OMT, U = window.OMUI;
+  var ic = U.ic, esc = U.esc, ltr = U.ltr;
+  var STEPS = 5;
+  var META = [
+    { t: 'مادة المذاكرة', s: 'اختر المادة والكتاب' },
+    { t: 'اختر الصفحات', s: 'ضع في الخطة الصفحات التي لم تُشرح بعد فقط' },
+    { t: 'سرعتك', s: 'كم تقدر تذاكر' },
+    { t: 'جدولك', s: 'متى وكيف تذاكر' },
+    { t: 'مراجعة', s: 'راجع كل شيء قبل إنشاء المسودة' }
+  ];
+
+  function rr() { if (window.Omnia) window.Omnia.render(); }
+  function go(p) { if (window.Omnia) window.Omnia.go(p); }
+  function wiz() {
+    var w = S.state.wizard;
+    if (!w.pageMode) w.pageMode = w.unlearned ? 'unlearned' : 'all';
+    if (!w.format) w.format = 'week';
+    if (!w.len) w.len = 45;
+    if (!w.style) w.style = 'breaks';
+    if (!w.brk) w.brk = 10;
+    if (!w.hours) w.hours = 2;
+    return w;
+  }
+  function stepPct(n) { return Math.round((n / STEPS) * 100); }
+  function pagesOf(w) { return S.selectedPages(w); }
+  function titleOf(w) { return String(w.title || '').trim() || 'خطة مذاكرة'; }
+  function bookName() {
+    var b = S.bookInfo(wiz());
+    return b && b.title ? String(b.title) : 'اختر المادة والكتاب';
+  }
+  function endDate(w) {
+    var plan = S.buildPlan(w);
+    var days = 1;
+    if (plan && plan.sessions && plan.sessions.length) {
+      days = 1;
+      plan.sessions.forEach(function (s) { if ((s.day || 0) + 1 > days) days = (s.day || 0) + 1; });
+    }
+    var d = new Date();
+    d.setDate(d.getDate() + days - 1);
+    var FULL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    return { txt: FULL[d.getDay()] + '، ' + S.ar(d.getDate()) + ' ' + MONTHS[d.getMonth()], iso: S.dayKey(d) };
+  }
+
+  /* ================= المعالج ================= */
+  function vWizard() {
+    var w = wiz();
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('خطة مخصصة', 'ابنِ جدول مذاكرة يناسبك.');
+    var ready = Math.max(0, Math.min(STEPS, w.step - 1));
+    h += '<div class="om-pl-prog">' +
+      '<div class="om-pl-prog-h"><span>تقدم إعداد الخطة</span><b>' + S.ar(ready) + ' من ' + S.ar(STEPS) + ' جاهزة</b></div>' +
+      '<div class="om-pl-prog-bar"><i style="width:' + stepPct(ready) + '%"></i></div>' +
+      '<div class="om-pl-prog-p">' + ltr(S.ar(stepPct(ready)) + '%') + '</div>' +
+      '</div>';
+    h += '<div class="om-pl-step"><span class="om-pl-stepn">' + S.ar(w.step) + '</span>' +
+      '<div><b>' + esc(META[w.step - 1].t) + '</b><span>' + esc(META[w.step - 1].s) + '</span></div></div>';
+    h += stepBody(w);
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += '<div class="om-bar">';
+    if (w.step < STEPS) {
+      h += '<button class="om-btn" data-a="wiz-next"' + (canNext(w) ? '' : ' disabled') + '>التالي</button>';
+    } else {
+      h += '<button class="om-btn" data-a="gen-plan"' + (canNext(w) ? '' : ' disabled') + '>' + ic('spark') + 'إنشاء الخطة</button>';
+    }
+    if (w.step > 1) h += '<button class="om-btn om-btn--ghost" data-a="wiz-back">رجوع</button>';
+    h += '</div>';
+    return h;
+  }
+
+  function canNext(w) {
+    if (w.step === 1) return !!(T.doc() || S.bookInfo(w).pages);
+    if (w.step === 2) return pagesOf(w).length > 0;
+    return true;
+  }
+
+  function stepBody(w) {
+    var n = w.step;
+    var h = '';
+    if (n === 1) {
+      h += '<div class="om-pl-card">' +
+        '<label class="om-pl-lbl">عنوان الخطة</label>' +
+        '<input class="om-pl-input" type="text" data-bind="title" value="' + esc(w.title) + '" placeholder="مثال: مراجعة الفصل الثالث" maxlength="60">' +
+        '<button class="om-pl-pick" data-a="wiz-book">' +
+        '<span class="om-pl-pick-i">' + ic('book') + '</span>' +
+        '<span class="om-pl-pick-t"><b>' + esc(bookName()) + '</b><span>' +
+        (T.doc() ? 'اضغط لاختيار ما ستذاكره' : 'اضغط لاختيار ما ستذاكره') + '</span></span>' +
+        '<span class="om-pl-pick-c">' + ic('chev') + '</span></button>' +
+        '</div>';
+      return h;
+    }
+    if (n === 2) {
+      var max = S.pagesMax(w);
+      var pages = pagesOf(w);
+      h += '<div class="om-pl-card">' +
+        '<div class="om-pl-lbl">نطاق الصفحات للمذاكرة · ' + ltr(S.ar(w.from) + '–' + S.ar(w.to)) + '</div>' +
+        '<div class="om-pl-two">' +
+        '<div><label class="om-pl-lbl">من صفحة</label><input class="om-pl-input" type="number" inputmode="numeric" min="1" max="' + max + '" data-bind="from" value="' + w.from + '"></div>' +
+        '<div><label class="om-pl-lbl">إلى صفحة</label><input class="om-pl-input" type="number" inputmode="numeric" min="1" max="' + max + '" data-bind="to" value="' + w.to + '"></div>' +
+        '</div></div>';
+      h += '<div class="om-pl-card"><div class="om-pl-lbl">الصفحات المطلوبة</div>' +
+        '<button class="om-pl-opt' + (w.pageMode === 'unlearned' ? ' is-on' : '') + '" data-a="pl-mode" data-v="unlearned"><b>الصفحات غير المشروحة فقط</b><span>الصفحات اللي لسه ما اتشرحتش</span></button>' +
+        '<button class="om-pl-opt' + (w.pageMode === 'all' ? ' is-on' : '') + '" data-a="pl-mode" data-v="all"><b>كل الصفحات</b><span>حتى اللي شرحتها</span></button>' +
+        '<p class="om-pl-note">تم اختيار ' + ltr(S.ar(pages.length)) + ' صفحة' + (w.pageMode === 'unlearned' ? ' غير مشروحة' : '') + '</p>' +
+        '</div>';
+      return h;
+    }
+    if (n === 3) {
+      var paces = [
+        { v: 3, t: 'مريّح', s: 'على راحتك' },
+        { v: 5, t: 'متوازن', s: 'تركيز ثابت' },
+        { v: 8, t: 'سريع', s: 'مراجعة سريعة' }
+      ];
+      h += '<div class="om-pl-card">' +
+        '<div class="om-pl-lbl">كم صفحة تقدر تقرأ في الساعة؟</div>' +
+        '<div class="om-pl-stepper">' +
+        '<button class="om-round" data-a="pace-inc" aria-label="زيادة السرعة">' + ic('plus') + '</button>' +
+        '<div class="om-pl-step-v"><b>' + ltr(S.ar(w.pace)) + '</b><span>' + S.ar(w.pace) + ' صفحة / ساعة</span></div>' +
+        '<button class="om-round" data-a="pace-dec" aria-label="تقليل السرعة">' + ic('minus') + '</button>' +
+        '</div></div>';
+      h += '<div class="om-pl-card"><div class="om-pl-lbl">مش متأكد؟ اختر سرعة</div>';
+      paces.forEach(function (p) {
+        h += '<button class="om-pl-opt om-pl-opt--pace' + (w.pace === p.v ? ' is-on' : '') + '" data-a="set-pace" data-v="' + p.v + '">' +
+          (p.v === 5 ? '<span class="om-pl-tag">مُقترح</span>' : '') +
+          '<b>' + esc(p.t) + '</b><span>' + esc(p.s) + '</span><i>' + ltr(S.ar(p.v) + '/h') + '</i></button>';
+      });
+      h += '</div>';
+      h += '<div class="om-pl-card"><div class="om-pl-lbl">ساعات يوميًا</div>' +
+        '<div class="om-pl-stepper">' +
+        '<button class="om-round" data-a="hours-inc" aria-label="زيادة الساعات">' + ic('plus') + '</button>' +
+        '<div class="om-pl-step-v"><b>' + ltr(S.ar(w.hours)) + '</b><span>' + (w.hours === 1 ? 'ساعة' : 'ساعة') + '</span></div>' +
+        '<button class="om-round" data-a="hours-dec" aria-label="تقليل الساعات">' + ic('minus') + '</button>' +
+        '</div></div>';
+      return h;
+    }
+    if (n === 4) {
+      h += '<div class="om-pl-card"><div class="om-pl-lbl">وقت المذاكرة</div>' +
+        '<div class="om-pl-two">' +
+        '<div><label class="om-pl-lbl">من</label><input class="om-pl-input" type="time" data-bind="start" value="' + esc(w.start) + '"></div>' +
+        '<div><label class="om-pl-lbl">إلى</label><input class="om-pl-input" type="time" data-bind="end" value="' + esc(w.end) + '"></div>' +
+        '</div></div>';
+      h += '<div class="om-pl-card"><div class="om-pl-lbl">مدة الجلسة</div><div class="om-pl-chips">' +
+        [25, 45, 60, 90].map(function (m) {
+          return '<button class="om-pl-chip' + (w.len === m ? ' is-on' : '') + '" data-a="set-len" data-v="' + m + '">' + S.ar(m) + ' دقيقة تركيز</button>';
+        }).join('') + '</div></div>';
+      h += '<div class="om-pl-card"><div class="om-pl-lbl">نمط المذاكرة</div><div class="om-pl-chips">' +
+        '<button class="om-pl-chip' + (w.style !== 'breaks' ? ' is-on' : '') + '" data-a="set-style" data-v="one">متواصلة</button>' +
+        '<button class="om-pl-chip' + (w.style === 'breaks' ? ' is-on' : '') + '" data-a="set-style" data-v="breaks">استراحة كل 45 دقيقة</button>' +
+        '</div></div>';
+      if (w.style === 'breaks') {
+        h += '<div class="om-pl-card"><div class="om-pl-lbl">مدة الراحة</div><div class="om-pl-chips">' +
+          [5, 10, 15].map(function (m) {
+            return '<button class="om-pl-chip' + (w.brk === m ? ' is-on' : '') + '" data-a="set-brk" data-v="' + m + '">' + S.ar(m) + ' دقائق راحة</button>';
+          }).join('') + '</div></div>';
+      }
+      return h;
+    }
+    /* step 5 */
+    var pages5 = pagesOf(w);
+    var built = S.buildPlan(w);
+    var sessN = built ? built.sessions.length : 0;
+    var ed = endDate(w);
+    h += '<div class="om-pl-card"><div class="om-pl-lbl">نوع الخطة</div><div class="om-pl-chips">' +
+      '<button class="om-pl-chip' + (w.format === 'day' ? ' is-on' : '') + '" data-a="set-format" data-v="day">خطة يوم</button>' +
+      '<button class="om-pl-chip' + (w.format !== 'day' ? ' is-on' : '') + '" data-a="set-format" data-v="week">خطة أسبوع</button>' +
+      '</div></div>';
+    h += '<div class="om-pl-card"><div class="om-pl-lbl">مراجعة</div>' +
+      '<button class="om-pl-opt' + (w.finalReview ? ' is-on' : '') + '" data-a="toggle-review"><b>مراجعة نهائية</b>' +
+      '<span>إضافة الصفحات المراجَعة مرة أخرى.</span></button></div>';
+    h += '<div class="om-pl-card om-pl-sum">' +
+      '<div class="om-pl-sum-h"><b>جاهزة للمعاينة</b><span class="om-pl-badge">' + ic('check') + '</span></div>' +
+      '<div class="om-pl-sum-r"><span>' + ltr(S.ar(pages5.length)) + '</span><em>صفحات مشمولة</em></div>' +
+      '<div class="om-pl-sum-r"><span>' + ltr(S.ar(sessN)) + '</span><em>الحد الأقصى للجلسات</em></div>' +
+      '<div class="om-pl-sum-r"><span>' + ltr(S.ar(w.pace) + '/يوم') + '</span><em>سرعتك</em></div>' +
+      '<div class="om-pl-sum-r"><span>' + ltr(esc(ed.txt)) + '</span><em>تنتهي بحلول</em></div>' +
+      '</div>';
+    return h;
+  }
+
+  /* ================= شاشة الخطة ================= */
+  function vPlan() {
+    var plan = S.state.plan;
+    if (plan && !plan.approved) return draftView(plan);
+    if (plan) return approvedView(plan);
+    return emptyView();
+  }
+
+  function sheet(kind) {
+    if (kind === 'draft') {
+      return '<div class="om-pl-sheet"><div class="om-pl-sheet-c">' +
+        '<div class="om-pl-sheet-i">' + ic('check') + '</div>' +
+        '<b>خطوتك الجاية بقت واضحة</b>' +
+        '<p>مسودتك جاهزة. راجع كل جلسة وعدّل براحتك، واعتمد الخطة لما تكون مناسبة ليك.</p>' +
+        '<button class="om-btn" data-a="sheet-close">متابعة</button></div></div>';
+    }
+    if (kind === 'approved') {
+      return '<div class="om-pl-sheet"><div class="om-pl-sheet-c">' +
+        '<div class="om-pl-sheet-i">' + ic('star') + '</div>' +
+        '<b>خطة صغيرة. بداية كبيرة.</b>' +
+        '<p>خلاص اعتمدنا خطة وجلساتك جاهزة. خدها صفحة بصفحة، وإنت قدّها.</p>' +
+        '<button class="om-btn" data-a="sheet-close">متابعة</button></div></div>';
+    }
+    return '';
+  }
+
+  function tasksToday() {
+    var list = S.listTasks ? S.listTasks() : [];
+    return list.filter(function (t) { return !t.done; });
+  }
+
+  function examsBlock() {
+    var ex = S.state.exam;
+    var h = '<div class="om-pl-sec"><b>الامتحانات القادمة</b><span>الإنقاذ يبدأ من هنا</span></div>';
+    h += '<button class="om-pl-mini" data-a="go" data-to="exams">' + ic('plus') + 'إضافة امتحان</button>';
+    if (!ex) h += '<div class="om-pl-empty"><b>الامتحانات القادمة</b><span>أضف الامتحانات للبقاء منظمًا.</span>' +
+      '<button class="om-btn om-btn--sm om-btn--ghost" data-a="go" data-to="exams">إضافة امتحان</button></div>';
+    return h;
+  }
+
+  function tasksBlock() {
+    var t = tasksToday();
+    var h = '<div class="om-pl-sec"><b>مهام اليوم</b><span>ابدأ بالأهم ثم علّم المنجز</span></div>';
+    h += '<button class="om-pl-mini" data-a="go" data-to="tasks">عرض الكل</button>';
+    if (!t.length) h += '<div class="om-pl-empty"><b>لا توجد مهام اليوم</b><span>ولّد خطة أسبوعية وستظهر المهام هنا</span></div>';
+    else {
+      t.slice(0, 5).forEach(function (x) {
+        h += '<button class="om-pl-task" data-a="task-done" data-v="' + esc(x.id) + '"><span>' + ic('check') + '</span><b dir="auto">' + esc(x.title || '') + '</b></button>';
+      });
+    }
+    return h;
+  }
+
+  function emptyView() {
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('الخطة', 'جدولك الأسبوعي ومهام اليوم.');
+    h += '<button class="om-pl-build" data-a="new-plan">' +
+      '<span class="om-pl-build-i">' + ic('calendar') + '</span>' +
+      '<span class="om-pl-build-t"><b>بناء خطة مخصصة</b><span>ابنِ جدول مذاكرة يناسبك.</span></span>' +
+      '<span class="om-pl-build-c">' + ic('chev') + '</span></button>';
+    h += '<div class="om-pl-sec"><b>خططك</b><span>افتح أي خطة لعرض جلساتها ومهامها فقط.</span></div>';
+    h += '<div class="om-pl-empty"><b>لا توجد خطط مذاكرة بعد</b><span>أنشئ خطة عندما تكون مستعدًا لتنظيم مذاكرتك.</span></div>';
+    h += tasksBlock();
+    h += examsBlock();
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  function planCard(plan) {
+    var ps = S.planStats(plan);
+    return '<div class="om-pl-card2">' +
+      '<div class="om-pl-card2-h"><span class="om-pl-active">خطة نشطة</span></div>' +
+      '<b class="om-pl-card2-t" dir="auto">' + esc(plan.title || 'خطة مذاكرة') + '</b>' +
+      '<div class="om-pl-card2-m">خطة مخصصة</div>' +
+      '<div class="om-pl-card2-s">الجلسات: ' + ltr(S.ar(ps.total)) + '</div>' +
+      '<div class="om-pl-card2-b">' +
+      '<button class="om-btn om-btn--sm om-btn--ghost" data-a="plan-open">عرض الخطة</button>' +
+      '<button class="om-btn om-btn--sm" data-a="plan-start">ابدأ المذاكرة</button>' +
+      '</div></div>';
+  }
+
+  function dayGroupsHtml(plan, opts) {
+    opts = opts || {};
+    var groups = S.dayGroups(plan);
+    var nx = S.nextSession(plan);
+    var h = '';
+    groups.forEach(function (g, gi) {
+      h += '<div class="om-pl-day">' +
+        '<div class="om-pl-day-h"><b>' + (gi === 0 ? 'هذا الأسبوع' : 'اليوم ' + S.ar(gi + 1)) + '</b>' +
+        '<span>' + (gi === 0 ? 'اليوم ' + S.ar(1) : esc(S.relDay(g.date))) + '</span></div>' +
+        '<div class="om-pl-day-m">الجلسات: ' + ltr(S.ar(g.sessions.length)) + ' · ' + ltr(S.ar(g.sessions.reduce(function (a, s) { return a + (s.len || 0); }, 0)) + ' دقيقة') + '</div>';
+      g.sessions.forEach(function (s) {
+        h += '<div class="om-pl-sess' + (s.done ? ' is-done' : '') + (nx && nx.i === s.i && !opts.draft ? ' is-next' : '') + '">' +
+          '<div class="om-pl-sess-m"><b>جلسة ' + S.ar(s.i) + ': ص ' + ltr(S.ar(s.from) + '–' + S.ar(s.to)) + '</b>' +
+          '<span>ص ' + ltr(S.ar(s.from) + '–' + S.ar(s.to)) + '</span></div>' +
+          '<div class="om-pl-sess-t"><b>' + ltr(esc(S.fmtClockLatn(s.start))) + '</b><span>' + ltr(S.ar(s.len) + ' دقيقة') + '</span></div>' +
+          (opts.draft
+            ? '<div class="om-pl-sess-b"><button class="om-pl-ib" data-a="plan-del-sess" data-v="' + s.i + '" aria-label="حذف">' + ic('trash') + '</button>' +
+            '<button class="om-pl-ib" data-a="plan-edit" aria-label="تعديل">' + ic('edit') + '</button></div>'
+            : '<button class="om-pl-ib om-pl-ib--go" data-a="start-session" data-v="' + s.i + '" aria-label="ابدأ الجلسة">' + (s.done ? ic('check') : ic('play')) + '</button>') +
+          '</div>';
+      });
+      h += '</div>';
+    });
+    return h;
+  }
+
+  function draftView(plan) {
+    var ps = S.planStats(plan);
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar(plan.title || 'خطة مذاكرة', 'جاهزة للمعاينة');
+    h += '<div class="om-pl-warn">هذه الخطة هي مسودة للمعاينة فقط. لن يتم إنشاء مهام أو تنبيهات فعلية حتى تقوم باعتمادها.</div>';
+    h += '<div class="om-pl-two2">' +
+      '<div class="om-pl-stat"><b>' + ltr(S.ar(plan.covered || 0)) + '</b><span>صفحات مشمولة</span></div>' +
+      '<div class="om-pl-stat"><b>' + ltr(S.ar(ps.total)) + '</b><span>إجمالي الجلسات</span></div>' +
+      '</div>';
+    h += '<div class="om-pl-tags"><span>' + (plan.format === 'day' ? 'خطة يوم' : 'خطة أسبوع') + '</span>' +
+      '<span>تنتهي بحلول ' + ltr(esc(plan.endsISO || endDate(wiz()).iso)) + '</span></div>';
+    h += dayGroupsHtml(plan, { draft: true });
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += '<div class="om-bar"><button class="om-btn" data-a="plan-approve">اعتماد الخطة</button></div>';
+    h += sheet(S.state.ui.planSheet === 'draft' ? 'draft' : '');
+    return h;
+  }
+
+  function approvedView(plan) {
+    var ps = S.planStats(plan);
+    var nx = S.nextSession(plan);
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar(plan.title || 'خطة مذاكرة', 'اكتمل بنسبة ' + S.ar(ps.pct) + '%');
+    h += '<div class="om-pl-stats">' +
+      '<div><b>' + ltr(S.ar(ps.pct) + '%') + '</b><span>النسبة</span></div>' +
+      '<div><b>' + ltr(S.ar(ps.done)) + '</b><span>المكتملة</span></div>' +
+      '<div><b>' + ltr(S.ar(Math.max(0, ps.total - ps.done))) + '</b><span>المتبقية</span></div>' +
+      '<div><b>' + ltr(S.ar(ps.total)) + '</b><span>إجمالي الجلسات</span></div>' +
+      '</div>';
+    if (nx) {
+      h += '<div class="om-pl-next"><div class="om-pl-next-h">الجلسة القادمة</div>' +
+        '<div class="om-pl-next-b"><b>جلسة ص ' + ltr(S.ar(nx.from) + '–' + S.ar(nx.to)) + '</b>' +
+        '<span>جلسة ' + S.ar(nx.i) + ': ص ' + ltr(S.ar(nx.from) + '–' + S.ar(nx.to)) + '</span>' +
+        '<em>' + ltr(S.ar(nx.len) + ' دقيقة') + '</em></div>' +
+        '<button class="om-btn" data-a="start-session" data-v="' + nx.i + '">ابدأ المذاكرة</button></div>';
+    }
+    h += dayGroupsHtml(plan);
+    h += tasksBlock();
+    h += '<div class="om-gap-l"></div></div></div>';
+    h += sheet(S.state.ui.planSheet === 'approved' ? 'approved' : '');
+    return h;
+  }
+
+  /* ================= الأفعال ================= */
+  function act(name, v) {
+    var w = wiz();
+    switch (name) {
+      case 'new-plan':
+        S.state.wizard = S.defaults().wizard;
+        S.save(); go('wizard'); return true;
+      case 'wiz-next':
+        if (!canNext(w)) return true;
+        w.step = Math.min(STEPS, w.step + 1);
+        S.save(); rr(); return true;
+      case 'wiz-back':
+        w.step = Math.max(1, w.step - 1);
+        S.save(); rr(); return true;
+      case 'wiz-book':
+        go('subjects'); return true;
+      case 'pl-mode':
+        w.pageMode = v === 'all' ? 'all' : 'unlearned';
+        w.unlearned = w.pageMode === 'unlearned';
+        S.save(); rr(); return true;
+      case 'pace-inc':
+        w.pace = Math.min(20, (w.pace || 5) + 1); S.save(); rr(); return true;
+      case 'pace-dec':
+        w.pace = Math.max(1, (w.pace || 5) - 1); S.save(); rr(); return true;
+      case 'set-pace':
+        w.pace = Math.max(1, Math.min(20, +v || 5)); S.save(); rr(); return true;
+      case 'hours-inc':
+        w.hours = Math.min(12, (w.hours || 2) + 1); S.save(); rr(); return true;
+      case 'hours-dec':
+        w.hours = Math.max(1, (w.hours || 2) - 1); S.save(); rr(); return true;
+      case 'set-len':
+        w.len = +v || 45; S.save(); rr(); return true;
+      case 'set-style':
+        w.style = v === 'one' ? 'one' : 'breaks'; S.save(); rr(); return true;
+      case 'set-brk':
+        w.brk = +v || 10; S.save(); rr(); return true;
+      case 'set-format':
+        w.format = v === 'day' ? 'day' : 'week'; S.save(); rr(); return true;
+      case 'toggle-review':
+        w.finalReview = !w.finalReview; S.save(); rr(); return true;
+      case 'gen-plan': {
+        if (!T.doc()) { go('import'); return true; }
+        var plan = S.buildPlan(w);
+        if (!plan) { rr(); return true; }
+        plan.approved = false;
+        plan.format = w.format || 'week';
+        plan.endsISO = endDate(w).iso;
+        S.state.plan = plan;
+        S.state.ui.planSheet = 'draft';
+        S.state.timer = null;
+        S.save();
+        go('plan');
+        return true;
+      }
+      case 'plan-approve':
+        if (S.state.plan) { S.state.plan.approved = true; S.state.ui.planSheet = 'approved'; S.save(); rr(); }
+        return true;
+      case 'plan-del-sess': {
+        var p = S.state.plan;
+        if (!p) return true;
+        p.sessions = p.sessions.filter(function (s) { return s.i !== +v; });
+        p.sessions.forEach(function (s, k) { s.i = k + 1; });
+        S.save(); rr(); return true;
+      }
+      case 'plan-open':
+        go('plan'); return true;
+      case 'plan-start': {
+        var pn = S.state.plan;
+        var nx = pn ? S.nextSession(pn) : null;
+        if (nx) { S.state.session = { i: nx.i }; S.save(); go('session'); }
+        return true;
+      }
+      case 'sheet-close':
+        S.state.ui.planSheet = ''; S.save(); rr(); return true;
+      case 'task-done':
+        S.doneTask(v); rr(); return true;
+    }
+    return false;
+  }
+
+  U.wizard = vWizard;
+  U.plan = vPlan;
+  window.OMPLAN = { view: vPlan, wizard: vWizard, act: act };
+})();
 /* أمنية — app shell, router and events */
 (function () {
   'use strict';
@@ -7670,6 +8088,7 @@ window.OMEXP_PROMPT = (function () {
   /* ---------------- actions ---------------- */
   function act(name, v, el) {
     var w = S.state.wizard;
+    if (window.OMPLAN && window.OMPLAN.act(name, v, el)) return;
     if (window.OMPROG && window.OMPROG.act(name, v, el)) return;
     if (window.OMWEAK && window.OMWEAK.act(name, v, el)) return;
     if (window.OMMOD && window.OMMOD.act(name, v, el)) return;
