@@ -1,4 +1,4 @@
-window.__OMNIA_VER='24';
+window.__OMNIA_VER='25';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -714,7 +714,7 @@ window.OMS = (function () {
     });
   }
 
-  function askGemini(prompt, pages) {
+  function askGemini(prompt, pages, maxTokens) {
     var key = cleanKey(state.ai.key);
     if (!key) return Promise.reject(new Error('nokey'));
     var body = {
@@ -723,7 +723,7 @@ window.OMS = (function () {
         role: 'user',
         parts: [{ text: 'صفحات الكتاب:\n\n' + pageContext(pages) + '\n\nسؤال محمد: ' + prompt }]
       }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 900 }
+      generationConfig: { temperature: 0.4, maxOutputTokens: maxTokens || 900 }
     };
     /* first use, or every known name failed: ask the key what it can call, then walk the list */
     return listModels(key).then(function (names) {
@@ -2969,6 +2969,298 @@ window.OMHOME = function (S, T, helpers) {
     return h;
   };
 };
+/* أمنية — شرح من سبعة أقسام، بنفس شكل المرجع:
+   بادجات مرقّمة (01، 02…)، كل قسم بيتطوى، المصطلح الإنجليزي بين قوسين معزول،
+   والمعادلات بتترسم من LaTeX بسيط لكن النص الأصلي بيفضل موجود (مش بيتشال زي المرجع). */
+window.OMEXP = (function () {
+  'use strict';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  /* المصطلح الإنجليزي بين قوسين: بنعزله باتجاه LTR جوه النص العربي */
+  function isolateEn(s) {
+    return s.replace(/\(([A-Za-z][^()]{0,60})\)/g, function (m, inner) {
+      return '\u2066(' + inner + ')\u2069';
+    });
+  }
+
+  var GREEK = {
+    '\\Delta': 'Δ', '\\delta': 'δ', '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ',
+    '\\mu': 'μ', '\\pi': 'π', '\\sigma': 'σ', '\\theta': 'θ', '\\lambda': 'λ',
+    '\\rho': 'ρ', '\\omega': 'ω', '\\Sigma': 'Σ', '\\int': '∫', '\\partial': '∂',
+    '\\times': '×', '\\cdot': '·', '\\pm': '±', '\\approx': '≈', '\\neq': '≠',
+    '\\leq': '≤', '\\geq': '≥', '\\rightarrow': '→', '\\infty': '∞', '\\sum': 'Σ'
+  };
+
+  /* LaTeX بسيط → HTML. النص الأصلي بيتحفظ في data-tex عشان النسخ ما يضيّعش المعادلة */
+  function mathHtml(tex) {
+    var s = String(tex);
+    s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, function (m, a, b) {
+      return '<span class="om-frac"><span>' + inline(a) + '</span><span>' + inline(b) + '</span></span>';
+    });
+    return '<span class="om-math" dir="ltr" data-tex="' + esc(tex) + '">' + inline(s) + '</span>';
+  }
+
+  function inline(s) {
+    var out = esc(s);
+    Object.keys(GREEK).forEach(function (k) {
+      out = out.split(k).join(GREEK[k]);
+    });
+    out = out.replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>');
+    out = out.replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>');
+    out = out.replace(/_([A-Za-z0-9])/g, '<sub>$1</sub>');
+    out = out.replace(/\^([A-Za-z0-9])/g, '<sup>$1</sup>');
+    return out;
+  }
+
+  /* نص عادي فيه معادلات: $...$ أو C_{P} عارية */
+  function rich(s) {
+    var t = isolateEn(String(s).replace(/[\u200b\u200c\u200d\u200e\u200f\u061c\ufeff\u0000]/g, '').replace(/[\ue000-\uf8ff]/g, ''));
+    t = esc(t);
+    /* $...$ */
+    t = t.replace(/\$([^$]{1,80})\$/g, function (m, tex) {
+      return mathHtml(tex.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+    });
+    /* رموز عارية زي C_{P} و dU/dT */
+    t = t.replace(/\b([A-Za-zΔδ][A-Za-z]?)_\{([^{}]{1,12})\}/g, function (m, a, b) {
+      return '<span class="om-math" dir="ltr" data-tex="' + esc(a + '_{' + b + '}') + '">' + inline(a + '_{' + b + '}') + '</span>';
+    });
+    t = t.replace(/\u2066/g, '<span class="om-en">\u2066').replace(/\u2069/g, '\u2069</span>');
+    return t;
+  }
+
+  /* ---------------- تحليل الإجابة ---------------- */
+  function parse(text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n');
+    var secs = [];
+    var cur = null;
+    var i = 0;
+    function push() {
+      if (cur) secs.push(cur);
+      cur = null;
+    }
+    for (; i < lines.length; i++) {
+      var raw = lines[i];
+      var line = raw.trim();
+      if (!line) continue;
+      var badge = /^(\d{2})$/.exec(line);
+      if (badge) {
+        var title = '';
+        var j = i + 1;
+        while (j < lines.length && !lines[j].trim()) j++;
+        if (j < lines.length) { title = lines[j].trim(); i = j; }
+        push();
+        cur = { n: badge[1], title: title, body: [] };
+        continue;
+      }
+      var h = /^#{2,3}\s+(.*)$/.exec(line);
+      if (h) {
+        push();
+        cur = { n: '', title: h[1].trim(), body: [] };
+        continue;
+      }
+      if (!cur) { cur = { n: '', title: '', body: [] }; }
+      cur.body.push(line);
+    }
+    push();
+    return secs;
+  }
+
+  function bodyHtml(lines) {
+    var out = '';
+    var para = [];
+    var bullets = [];
+    function flushPara() {
+      if (para.length) { out += '<p>' + rich(para.join(' ')) + '</p>'; para = []; }
+    }
+    function flushList() {
+      if (bullets.length) {
+        out += '<ul class="om-exp-ul">' + bullets.map(function (b) { return b === '\u0000' ? '' : '<li>' + rich(b) + '</li>'; }).join('') + '</ul>';
+        bullets = [];
+      }
+    }
+    lines.forEach(function (l) {
+      if (l === '•' || l === '-' || l === '*') {
+        flushPara();
+        bullets.push('\u0000');  /* العنصر اللي بعده */
+        return;
+      }
+      if (/^[•\-*]\s+/.test(l)) {
+        flushPara();
+        bullets.push(l.replace(/^[•\-*]\s+/, ''));
+        return;
+      }
+      var sub = /^(\d+)\.\s+(.*)$/.exec(l);
+      if (sub && l.length < 140) {
+        flushPara(); flushList();
+        out += '<h4 class="om-exp-h4">' + rich(l) + '</h4>';
+        return;
+      }
+      if (bullets.length && bullets[bullets.length - 1] === '\u0000') { bullets[bullets.length - 1] = l; return; }
+      flushList();
+      para.push(l);
+    });
+    flushPara(); flushList();
+    return out;
+  }
+
+  /* ---------------- الرسم ---------------- */
+  function sectionHtml(sec, idx) {
+    var n = sec.n || ('0' + (idx + 1));
+    var body = bodyHtml(sec.body);
+    return '<section class="om-exp-sec" data-sec="' + idx + '">' +
+      '<button class="om-exp-h" data-a="exp-toggle" data-v="' + idx + '" aria-expanded="true">' +
+      '<span class="om-exp-badge">' + n + '</span>' +
+      '<span class="om-exp-t">' + rich(sec.title) + '</span>' +
+      '<span class="om-exp-m">−</span>' +
+      '</button>' +
+      '<div class="om-exp-b">' + body + '</div>' +
+      '</section>';
+  }
+
+  function render(text, opts) {
+    opts = opts || {};
+    var secs = parse(text);
+    if (!secs.length) return '';
+    var keys = null;
+    var main = secs.filter(function (s) {
+      if (/العناصر الرئيسية|نقاط أساسية/.test(s.title)) { keys = s; return false; }
+      return true;
+    });
+    var h = '';
+    h += '<div class="om-exp">';
+    h += '<div class="om-exp-tabs" role="tablist">' +
+      '<button class="om-exp-tab om-exp-tab--on" role="tab" data-a="exp-tab" data-v="full">تفصيلي</button>' +
+      '<button class="om-exp-tab" role="tab" data-a="exp-tab" data-v="cards">بطاقات</button>' +
+      '<button class="om-exp-tab" role="tab" data-a="exp-tab" data-v="steps">خطوات</button>' +
+      '</div>';
+    h += '<div class="om-exp-help">اقرأ الشرح كاملًا. اضغط على أي عنوان لطيّ الجزء أو فتحه.</div>';
+    h += '<div class="om-exp-bar">' +
+      '<button class="om-exp-btn" data-a="exp-fold">اطوِ كل الأجزاء</button>' +
+      '<button class="om-exp-btn" data-a="exp-copy">نسخ</button>' +
+      '</div>';
+    h += '<div class="om-exp-view" data-view="full">';
+    h += '<div class="om-exp-body" id="om-exp-body">' + main.map(sectionHtml).join('') + '</div>';
+    if (keys) {
+      h += '<div class="om-exp-tools">' +
+        '<button class="om-exp-tools-h" data-a="exp-tools" aria-expanded="false">' +
+        '<span>أدوات المراجعة والتدريب</span><span class="om-exp-m">+</span></button>' +
+        '<div class="om-exp-tools-b" hidden>' +
+        '<div class="om-exp-tools-t">نقاط أساسية للحفظ</div>' + bodyHtml(keys.body) +
+        '</div></div>';
+    }
+    h += '</div>';
+    h += '<div class="om-exp-view" data-view="cards" hidden>' + cardsHtml(main) + '</div>';
+    h += '<div class="om-exp-view" data-view="steps" hidden>' + stepsHtml(main) + '</div>';
+    h += '</div>';
+    return h;
+  }
+
+  /* الأسطر الفاضية في نص المرجع فيها محارف مخفية (مسافة صفرية)، فـ trim لوحدها مش كفاية */
+  function isBlankLine(l) {
+    var s = String(l || '').replace(/[\u200b-\u200f\ufeff\u00a0\ue000-\uf8ff]/g, '').trim();
+    return !s || s === '\u2022' || s === '-';
+  }
+
+  function firstPara(sec) {
+    for (var i = 0; i < sec.body.length; i++) {
+      var l = sec.body[i];
+      if (isBlankLine(l)) continue;
+      if (/^[\u2022\-*]\s+/.test(l) || /^\d+\.\s+/.test(l)) continue;
+      return String(l).replace(/[\u200b-\u200f\ufeff\ue000-\uf8ff]/g, '').trim();
+    }
+    for (var j = 0; j < sec.body.length; j++) {
+      var raw = String(sec.body[j] || '').replace(/^[\u2022\-*]\s*/, '').replace(/^\d+\.\s*/, '').replace(/[\u200b-\u200f\ufeff\ue000-\uf8ff]/g, '').trim();
+      if (raw) return raw;
+    }
+    return '';
+  }
+
+  /* "2. القانون الأول" → "القانون الأول" عشان الترقيم مايتكررش في البطاقات والخطوات */
+  function bareTitle(t) {
+    return String(t || '').replace(/^\s*\d+\s*[.)\-]\s*/, '');
+  }
+
+  function cardsHtml(secs) {
+    return '<div class="om-exp-cards">' + secs.map(function (s, i) {
+      return '<div class="om-exp-card">' +
+        '<div class="om-exp-card-n">' + (s.n || ('0' + (i + 1))) + '</div>' +
+        '<div class="om-exp-card-t">' + rich(bareTitle(s.title)) + '</div>' +
+        '<div class="om-exp-card-b">' + rich(firstPara(s)) + '</div>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  function stepsHtml(secs) {
+    return '<ol class="om-exp-steps">' + secs.map(function (s) {
+      return '<li><b>' + rich(bareTitle(s.title)) + '</b>' +
+        (firstPara(s) ? '<span>' + rich(firstPara(s)) + '</span>' : '') + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  return { render: render, parse: parse, rich: rich, mathHtml: mathHtml };
+})();
+/* أمنية — برومبت الموديولات المولّدة، مبني على هيكل المرجع:
+   الشرح عربي دايمًا بسبعة أقسام مرقّمة، والمصطلح الإنجليزي بين قوسين على سطر العنوان.
+   باقي الموديولات بلغة الكتاب. */
+window.OMEXP_PROMPT = (function () {
+  'use strict';
+
+  var EXPLANATION = [
+    'اشرح صفحات الكتاب دي شرح تفصيلي بالعربي المبسّط، بترتيب ثابت من سبعة أقسام مرقّمة،',
+    'وبنفس الترقيم ده بالظبط في أول سطر كل قسم (01 إلى 07):',
+    '',
+    '01 الجزء 1',
+    'سطر افتتاحي قصير: سلّم على الطالب بالاسم لو الاسم معروف، وقول إنك هتشرح محتوى الصفحات خطوة بخطوة.',
+    '',
+    '02 الفكرة العامة',
+    'فقرة واحدة قصيرة تلخّص الصفحات.',
+    '',
+    '03 الشرح التفصيلي',
+    'جسم الشرح مقسّم لعناوين فرعية مرقّمة بالشكل ده بالظبط:',
+    '1. العنوان بالعربي (English term)',
+    'وتحت كل عنوان فقرات قصيرة، ولو فيه تعريفات أو اصطلاحات إشارات اعرضها كنقط في ليستة.',
+    'بعد كده كل عنوان فرعي من عناوين القسم 03 ياخد قسم لوحده مرقّم 04 و05 و06 بنفس عنوانه، وتحت كل واحد التفاصيل بتاعته.',
+    '',
+    '07 العناصر الرئيسية',
+    'ليستة نقط، كل نقطة جملة كاملة بتنتهي بنقطة، بتلخّص أهم حاجة في الصفحات. ممنوع كلمات مفتاحية سايبة.',
+    '',
+    'قواعد لازم تلتزم بيها:',
+    '- المصطلح الإنجليزي بين قوسين على سطر العنوان نفسه، مثال: 3. السعة الحرارية (Heat capacity)',
+    '- أي معادلة تكتبها LaTeX بين علامتي دولار، مثال: C_{P} = (dH/dT)_{P} أو ΔU = q + w',
+    '- ممنوع علامات ماركداون زي ** أو ### في النص النهائي',
+    '- متألفش حاجة مش موجودة في الصفحات. لو حاجة مش في الكتاب قول إنها مش موجودة',
+    '- ممنوع أي كلام عن نفسك كموديل أو أي اعتذار',
+    '- اللغة عربي، والأرقام لاتينية'
+  ].join('\n');
+
+  var BASE_EN = [
+    'Answer in English, the language of the book. Do not translate technical terms.',
+    'Plain text with short paragraphs. No markdown asterisks, no code fences.',
+    'Only use what is in these pages. If something is not in the book, say so.',
+    'Write formulas as LaTeX between dollar signs, for example C_{P} = (dH/dT)_{P}.'
+  ];
+
+  var EXTRA = {
+    summary: ['Summarise the pages as a structured summary: a short overview, then one heading per idea with two to four sentences under each, then the key terms with a one-line definition each.'],
+    quiz: ['Write 10 multiple-choice questions, four options each with one correct answer, then the correct answer and a one-sentence rationale per question.'],
+    flash: ['Write 20 flashcards as pairs, one per line: Q: ... / A: ... Keep answers short.'],
+    essay: ['Write 5 likely essay questions with a model answer each: Introduction, Plan of Answer, numbered body sections, Conclusion, Key Points for Full Marks.'],
+    map: ['Return the ideas as a mind map in plain outline form: the central idea, then branches, then leaves, and mark the source page for each leaf like (p1).']
+  };
+
+  function promptFor(module, bookLang) {
+    if (module === 'explanation') return EXPLANATION;
+    var extra = EXTRA[module] || [];
+    return BASE_EN.concat(extra).join('\n');
+  }
+
+  return { promptFor: promptFor };
+})();
 /* أمنية — views part 2: timer, explain, weak points, quiz, map, settings, sheets */
 (function () {
   'use strict';
@@ -3842,6 +4134,27 @@ window.OMHOME = function (S, T, helpers) {
         '</div>';
     });
 
+    if (L.full && L.full[pn] && window.OMEXP) {
+      h += '<div class="om-pgsec-h">الشرح الكامل</div>';
+      h += window.OMEXP.render(L.full[pn]);
+    } else if (lines.length) {
+      h += '<button class="om-btn om-btn--sm" data-a="lesson-full"' + (L.fullBusy ? ' disabled' : '') + '>' + ic('spark') + 'اشرح الصفحة كاملة (٧ أقسام)</button>';
+    }
+    if (L.fullBusy) {
+      h += '<div class="om-less-b"><span class="om-typing"><i></i><i></i><i></i></span>' +
+        '<p class="om-hint om-hint--tight">بجهّز الشرح الكامل من الصفحة… ممكن ياخد نص دقيقة.</p></div>';
+    }
+    if (L.fullErr) {
+      h += '<div class="om-hub-empty">' + ic('alert') + '<span>' + esc(L.fullErr) + '</span></div>';
+    }
+    var rq = S.state.ai && S.state.ai.lastReq;
+    if (rq && rq.kind === 'explanation') {
+      h += '<details class="om-req"><summary>الطلب اللي اتبعت للموديل</summary>' +
+        '<div class="om-req-m">' + ltr(esc(rq.model || '')) + ' · صفحة ' + ltr(S.ar(rq.page)) +
+        ' · ' + ltr(String(rq.chars || 0)) + ' حرف</div>' +
+        '<pre class="om-req-p" dir="rtl">' + esc(rq.prompt || '') + '</pre>' +
+        '<pre class="om-req-p" dir="ltr">' + esc(rq.pages || '') + '</pre></details>';
+    }
     if (L.busy) h += '<div class="om-less-b"><span class="om-typing"><i></i><i></i><i></i></span></div>';
     if (S.hasKey() && !ai && lines.length) {
       h += '<button class="om-btn om-btn--ghost om-btn--sm" data-a="lesson-ai">' + ic('spark') + 'اشرح الصفحة دي بالعربي</button>';
@@ -4533,6 +4846,7 @@ window.OMHOME = function (S, T, helpers) {
       done(ok);
     }
   }
+  U.copyText = copyText;
   U.copyQuiz = function () { copyText(quizText()); };
   U.copyFlash = function () { copyText(flashText()); };
 
@@ -5793,9 +6107,9 @@ window.OMHOME = function (S, T, helpers) {
   }
 
   /* one shared path for the workspace modules that call the model */
-  function aiRun(text, pagesFn, onDone, onErr) {
+  function aiRun(text, pagesFn, onDone, onErr, maxTokens) {
     Promise.resolve(typeof pagesFn === 'function' ? pagesFn() : pagesFn).then(function (list) {
-      return S.askGemini(text, list);
+      return S.askGemini(text, list, maxTokens);
     }).then(function (raw) {
       onDone(S.splitPage(raw));
     })['catch'](function (e) {
@@ -5805,6 +6119,18 @@ window.OMHOME = function (S, T, helpers) {
       else if (msg === 'nomodel') msg = (e && e.friendly) || 'موديل Gemini مش متاح لحسابك دلوقتي. جرّب تحديث الصفحة.';
       onErr(msg);
     });
+  }
+
+  /* كل رسالة فشل لازم تبقى عربي بيقول ل محمد يعمل إيه، مش نص من الـ API */
+  function aiPlain(msg) {
+    var m = String(msg || '');
+    if (/[ابتثجحخدذرزسشصضطظعغفقكلمنهوي]/.test(m)) return m;
+    if (/API key|permission|403|400|401|invalid|not valid|quota|429|billing|denied/i.test(m)) {
+      return 'Google رفض الطلب: المفتاح مش شغال أو مش مسموح له بالموديل. اتأكد من المفتاح في الإعدادات وجرب تاني.';
+    }
+    if (/nokey/i.test(m)) return 'الشرح الكامل محتاج مفتاح Gemini. افتح الإعدادات وحط المفتاح، وبعدها ارجع هنا.';
+    if (/empty/i.test(m)) return 'الموديل رجع إجابة فاضية. جرّب تاني.';
+    return 'الموديل ما رجعش شرح دلوقتي. جرّب تاني بعد شوية.';
   }
 
   function nextAfter(i) {
@@ -6533,6 +6859,102 @@ window.OMHOME = function (S, T, helpers) {
       case 'region-toggle': U.toggleRegion(); render(true); return;
       case 'region-clear': S.state.ui.pcrop = ''; S.state.ui.parr = ''; S.state.ui.parbusy = 0; S.save(); render(true); return;
       case 'region-ask': U.regionAsk(); return;
+
+      /* ---- كارت الشرح (سبعة أقسام) ---- */
+      case 'exp-toggle': {
+        var secEl = el && el.parentNode;
+        if (secEl) {
+          var foldedNow = secEl.classList.toggle('om-exp-sec--folded');
+          var mEl = el.querySelector('.om-exp-m');
+          if (mEl) mEl.textContent = foldedNow ? '+' : '\u2212';
+          el.setAttribute('aria-expanded', foldedNow ? 'false' : 'true');
+        }
+        return;
+      }
+      case 'exp-fold': {
+        var bodyEl = app.querySelector('#om-exp-body');
+        if (bodyEl) {
+          var foldAll = !bodyEl.getAttribute('data-folded');
+          Array.prototype.forEach.call(bodyEl.querySelectorAll('.om-exp-sec'), function (s2) {
+            s2.classList.toggle('om-exp-sec--folded', foldAll);
+            var mm = s2.querySelector('.om-exp-m');
+            if (mm) mm.textContent = foldAll ? '+' : '\u2212';
+          });
+          if (foldAll) bodyEl.setAttribute('data-folded', '1'); else bodyEl.removeAttribute('data-folded');
+          if (el) el.textContent = foldAll ? 'افتح كل الأجزاء' : 'اطوِ كل الأجزاء';
+        }
+        return;
+      }
+      case 'exp-tools': {
+        var box = el && el.parentNode ? el.parentNode.querySelector('.om-exp-tools-b') : null;
+        if (box) {
+          var openNow = box.hasAttribute('hidden');
+          if (openNow) box.removeAttribute('hidden'); else box.setAttribute('hidden', '');
+          var mm2 = el.querySelector('.om-exp-m');
+          if (mm2) mm2.textContent = openNow ? '\u2212' : '+';
+          el.setAttribute('aria-expanded', openNow ? 'true' : 'false');
+        }
+        return;
+      }
+      case 'exp-copy': {
+        var cardEl = app.querySelector('.om-exp');
+        var txt = cardEl ? cardEl.innerText.replace(/\n{3,}/g, '\n\n').trim() : '';
+        if (txt && U.copyText) U.copyText(txt);
+        return;
+      }
+      case 'exp-tab': {
+        var wrapEl = app.querySelector('.om-exp');
+        if (!wrapEl || !v) return;
+        Array.prototype.forEach.call(wrapEl.querySelectorAll('.om-exp-tab'), function (b) {
+          b.classList.toggle('om-exp-tab--on', b.getAttribute('data-v') === v);
+        });
+        Array.prototype.forEach.call(wrapEl.querySelectorAll('.om-exp-view'), function (vw) {
+          if (vw.getAttribute('data-view') === v) vw.removeAttribute('hidden');
+          else vw.setAttribute('hidden', '');
+        });
+        var sc = app.querySelector('.om-scroll');
+        if (sc) sc.scrollTop = 0;
+        return;
+      }
+
+      /* ---- الشرح الكامل: برومبت سبعة أقسام من الموديل ---- */
+      case 'lesson-full': {
+        var LF = U.lessonState();
+        var fpn = LF.page || U.planSession().from;
+        var fpd = S.pageData(fpn);
+        if (!fpd || LF.fullBusy) return;
+        var prompt = window.OMEXP_PROMPT ? OMEXP_PROMPT.promptFor('explanation') : '';
+        if (!S.hasKey()) {
+          LF.fullErr = 'الشرح الكامل محتاج مفتاح Gemini. افتح الإعدادات وحط المفتاح، وبعدها ارجع هنا.';
+          S.save(); render(true); return;
+        }
+        LF.fullBusy = 1; LF.fullErr = '';
+        S.state.ai.lastReq = {
+          kind: 'explanation',
+          page: fpn,
+          model: S.state.ai.model || 'gemini-3.5-flash-lite',
+          endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+          prompt: prompt,
+          pages: fpd.lines.join('\n'),
+          chars: prompt.length + fpd.lines.join('\n').length,
+          at: new Date().toISOString()
+        };
+        S.save(); render(true);
+        aiRun(prompt, [fpd], function (out) {
+          LF.fullBusy = 0;
+          var txt = String((out && out.text) || '').trim();
+          if (!txt) { LF.fullErr = 'الموديل رجع إجابة فاضية. جرّب تاني.'; S.save(); render(true); return; }
+          if (!LF.full) LF.full = {};
+          LF.full[fpn] = txt;
+          LF.fullErr = '';
+          S.save(); render(true);
+        }, function (msg) {
+          LF.fullBusy = 0;
+          LF.fullErr = aiPlain(msg);
+          S.save(); render(true);
+        }, 4000);
+        return;
+      }
 
       default:
         return;

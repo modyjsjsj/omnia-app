@@ -1548,3 +1548,70 @@ label.om-sheet-row { cursor: pointer; }
 }
 .om-wk-n { font-size: 12.5px; font-weight: 700; color: var(--red); }
 .om-wk-t { font-size: 12px; color: var(--ink-2); }
+/* ============ الشرح: سبعة أقسام ============ */
+.om-exp {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: 14px 14px 4px;
+}
+.om-exp-help { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.6; }
+.om-exp-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.om-exp-btn {
+    font-size: 11.5px; color: var(--ink-2);
+    background: var(--card-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 5px 10px;
+}
+.om-exp-sec { border-top: 1px solid var(--line); }
+.om-exp-sec:first-child { border-top: 0; }
+.om-exp-h { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 0 12px; text-align: right; }
+.om-exp-badge {
+    flex: 0 0 auto; min-width: 26px; height: 22px; padding: 0 5px;
+    border-radius: 7px; background: var(--gold-soft); color: var(--gold);
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+.om-exp-t { flex: 1 1 auto; font-size: 14.5px; font-weight: 700; color: var(--ink); line-height: 1.5; }
+.om-exp-m { flex: 0 0 auto; color: var(--muted); font-size: 15px; width: 14px; text-align: center; }
+.om-exp-b { padding: 0 0 12px; font-size: 13.5px; line-height: 1.95; color: var(--ink-2); }
+.om-exp-b p { margin: 0 0 10px; }
+.om-exp-h4 { font-size: 13.5px; font-weight: 700; color: var(--ink); margin: 14px 0 6px; line-height: 1.6; }
+.om-exp-ul { margin: 0 0 10px; padding: 0 18px 0 0; }
+.om-exp-ul li { margin-bottom: 7px; }
+.om-exp-sec--folded .om-exp-b { display: none; }
+.om-en { direction: ltr; unicode-bidi: isolate; }
+.om-math {
+    direction: ltr; unicode-bidi: isolate; display: inline-block;
+    font-family: 'Times New Roman', Georgia, serif; font-style: italic;
+    color: var(--gold-2); padding: 0 2px;
+}
+.om-math sub, .om-math sup { font-size: 68%; font-style: normal; }
+.om-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 82%; }
+.om-frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px; }
+.om-exp-tools { border-top: 1px solid var(--line); margin-top: 4px; }
+.om-exp-tools-h { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.om-exp-tools-b { padding: 0 0 14px; }
+.om-exp-tools-t { font-size: 12px; font-weight: 700; color: var(--gold); margin-bottom: 8px; }
+.om-exp-tools-b .om-exp-ul li { font-size: 13px; line-height: 1.9; color: var(--ink-2); }
+
+/* ---------- تبويبات الشرح: تفصيلي / بطاقات / خطوات ---------- */
+.om-exp-tabs{display:flex;gap:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:4px;margin:10px 0 8px}
+.om-exp-tab{flex:1;appearance:none;border:0;background:transparent;color:#9aa3b2;font:inherit;font-size:13px;font-weight:700;padding:8px 6px;border-radius:9px;cursor:pointer}
+.om-exp-tab--on{background:rgba(214,180,96,.16);color:#e8d9a8;box-shadow:inset 0 0 0 1px rgba(214,180,96,.35)}
+.om-exp-view[hidden]{display:none}
+.om-exp-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.om-exp-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 11px;display:flex;flex-direction:column;gap:5px}
+.om-exp-card-n{font-size:11px;font-weight:800;color:#d6b460;letter-spacing:.5px}
+.om-exp-card-t{font-size:13px;font-weight:800;color:#eef1f6;line-height:1.5}
+.om-exp-card-b{font-size:12px;line-height:1.75;color:#aeb6c4;max-height:5.4em;overflow:hidden}
+.om-exp-steps{margin:6px 0 14px;padding-inline-start:20px;display:flex;flex-direction:column;gap:10px}
+.om-exp-steps li{font-size:13px;line-height:1.8;color:#dfe4ec}
+.om-exp-steps li b{display:block;color:#eef1f6;font-weight:800;margin-bottom:2px}
+.om-exp-steps li span{color:#aeb6c4;font-size:12.5px}
+/* ---------- الطلب اللي اتبعت للموديل ---------- */
+.om-req{margin:10px 0 14px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.03);padding:0 11px}
+.om-req summary{cursor:pointer;list-style:none;padding:11px 0;font-size:12.5px;font-weight:700;color:#9aa3b2}
+.om-req summary::-webkit-details-marker{display:none}
+.om-req-m{font-size:11.5px;color:#7f8798;padding-bottom:8px}
+.om-req-p{white-space:pre-wrap;word-break:break-word;font-size:11.5px;line-height:1.7;color:#c3cad6;background:rgba(0,0,0,.28);border-radius:9px;padding:9px;margin:0 0 9px;max-height:260px;overflow:auto;font-family:ui-monospace,Menlo,monospace}
