@@ -851,6 +851,16 @@
 .om-hidden { display: none !important; }
 
 .om-sess-time span { white-space: nowrap; }
+
+/* تفاصيل رد جوجل على المفتاح */
+.om-det { margin: 8px 0 2px; }
+.om-det > summary { cursor: pointer; font-size: 12px; color: rgba(255,255,255,.55); padding: 6px 0; list-style: none; }
+.om-det > summary::-webkit-details-marker { display: none; }
+.om-det > summary::before { content: '▸ '; }
+.om-det[open] > summary::before { content: '▾ '; }
+.om-det pre { direction: ltr; text-align: left; unicode-bidi: plaintext; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px; line-height: 1.55; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; }
 /* ---- the book page itself ---- */
 .om-pageimg {
     margin: 4px 0 14px; border-radius: 16px; overflow: hidden;

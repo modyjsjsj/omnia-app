@@ -66,7 +66,13 @@ window.OMS = (function () {
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (!raw) return state;
+      if (!raw) {
+        /* المفتاح في مكان لوحده، فبيوصل حتى لو باقي البيانات مش موجودة */
+        var onlyK = '';
+        try { onlyK = localStorage.getItem(KEYONLY) || ''; } catch (e2) {}
+        if (onlyK) { state.ai = state.ai || {}; state.ai.key = cleanKey(onlyK); }
+        return state;
+      }
       var saved = JSON.parse(raw);
       var base = defaults();
       state = Object.assign(base, saved);
@@ -653,7 +659,22 @@ window.OMS = (function () {
     });
   }
 
-  /* تجربة واحدة رخيصة على أول موديل مجاني: الرد هو الحكم على المفتاح، مش شكل المفتاح */
+  /* تجربة واحدة رخيصة على أول موديل مجاني: الرد هو الحكم على المفتاح، مش شكل المفتاح.
+     وبنحفظ نص رد جوجل نفسه (كود الحالة + اسم الخطأ + الرسالة) عشان نقدر نقوله بالظبط إيه اللي حصل */
+  var KEYWHY = ['key', 'restricted', 'notenabled', 'quota', 'tier', 'net', 'other'];
+  function classifyKeyAnswer(http, code, msg) {
+    var m = String(msg || '');
+    var c = String(code || '');
+    if (!http) return 'net';
+    if (/SERVICE_DISABLED|has not been used in project|is not enabled|enable it by visiting|API has not been/i.test(c + ' ' + m)) return 'notenabled';
+    if (/API_KEY_INVALID|API key not valid|API key expired|invalid api key/i.test(c + ' ' + m)) return 'key';
+    if (http === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(c + ' ' + m)) return 'quota';
+    if (/PERMISSION_DENIED|referer|referrer|restricted|not authorized|blocked|denied/i.test(c + ' ' + m)) return 'restricted';
+    if (http === 401 || http === 403) return 'restricted';
+    if (http === 400) return 'key';
+    if (http === 404) return 'tier';
+    return 'other';
+  }
   function checkKey(key) {
     var k = cleanKey(key || (state.ai && state.ai.key));
     if (!k) { state.ai.status = null; save(); return Promise.resolve({ ok: false, why: 'empty' }); }
@@ -661,32 +682,54 @@ window.OMS = (function () {
       contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة: تمام' }] }],
       generationConfig: { temperature: 0, maxOutputTokens: 8 }
     };
-    var bad = 0, tier = 0, busy = 0, net = 0;
-    function done(why, ok) {
-      state.ai.status = { ok: !!ok, why: why, at: Date.now() };
+    var kinds = {}, last = null, tries = 0;
+    function note(kind, http, code, msg, model) {
+      tries++;
+      if (kind) kinds[kind] = (kinds[kind] || 0) + 1;
+      var clean = String(msg || '').split(k).join('[المفتاح]').slice(0, 300);
+      last = { http: http || 0, code: String(code || '').slice(0, 60), msg: clean, model: model || '' };
+    }
+    function finish(ok) {
+      var why = 'ok';
+      if (!ok) {
+        why = 'other';
+        for (var i = 0; i < KEYWHY.length; i++) { if (kinds[KEYWHY[i]]) { why = KEYWHY[i]; break; } }
+      }
+      state.ai.status = {
+        ok: !!ok, why: why, at: Date.now(), tries: tries,
+        http: last ? last.http : 0, code: last ? last.code : '',
+        msg: last ? last.msg : '', model: last ? last.model : ''
+      };
       save();
       return { ok: !!ok, why: why };
     }
     function one(i) {
-      if (i >= MODELS.length) return done(bad ? 'key' : tier ? 'tier' : busy ? 'busy' : 'net', false);
-      var url = API + '/models/' + MODELS[i] + ':generateContent?key=' + encodeURIComponent(k);
-      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }, function () { return { s: r.status, j: {} }; }); })
-        .then(function (res) {
-          if (res.s >= 200 && res.s < 300) {
-            state.ai.model = MODELS[i];
-            state.ai.models = MODELS.slice();
-            return done('ok', true);
+      if (i >= MODELS.length) return finish(false);
+      var model = MODELS[i];
+      var url = API + '/models/' + model + ':generateContent?key=' + encodeURIComponent(k);
+      return Promise.resolve()
+        .then(function () {
+          return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            ['catch'](function (e) { return { netErr: e || {} }; });
+        })
+        .then(function (r) {
+          if (!r) return one(i + 1);
+          if (r.netErr) {
+            note('net', 0, r.netErr.name || 'TypeError', r.netErr.message || 'fetch failed', model);
+            return one(i + 1);
           }
-          var msg = String(((res.j || {}).error || {}).message || '');
-          if (res.s === 429) busy = 1;
-          else if (res.s === 404) tier = 1;
-          else if (res.s === 400 || res.s === 401 || res.s === 403) {
-            if (res.s !== 400 || /api key|api_key|invalid|expired|permission|denied|unregistered|not valid/i.test(msg)) bad = 1;
-            else tier = 1;
-          } else net = 1;
-          return one(i + 1);
-        })['catch'](function () { net = 1; return one(i + 1); });
+          return r.json()['catch'](function () { return {}; }).then(function (j) {
+            var err = (j || {}).error || {};
+            if (r.status >= 200 && r.status < 300) {
+              state.ai.model = model;
+              state.ai.models = MODELS.slice();
+              note('ok', r.status, '', '', model);
+              return finish(true);
+            }
+            note(classifyKeyAnswer(r.status, err.status, err.message), r.status, err.status || '', err.message || '', model);
+            return one(i + 1);
+          });
+        });
     }
     return Promise.resolve().then(function () { return one(0); });
   }
@@ -2991,11 +3034,35 @@ window.OMUI = (function () {
     if (ks === 'busy') return 'المفتاح شغال، بس جوجل مشغولة دلوقتي. جرّب تاني بعد شوية.';
     if (ks === 'bad') {
       var why = (st.ai.status || {}).why;
-      if (why === 'tier') return 'المفتاح مقبول، بس الموديلات دي مش متاحة على حسابك.';
-      if (why === 'net') return 'مش عارف أوصل لجوجل من الشبكة دي. المفتاح محفوظ، وجرّب تاني لما النت يرجع.';
-      return 'المفتاح مش مقبول. راجع إنك نسخته كامل من AI Studio.';
+      if (why === 'restricted') return 'المفتاح سليم، بس عليه قيود في Google (منع مواقع أو تقييد استخدام).';
+      if (why === 'notenabled') return 'المفتاح سليم، بس خدمة Gemini API مش مفعّلة على المشروع.';
+      if (why === 'quota') return 'المفتاح سليم، بس حصته اليومية خلصت دلوقتي.';
+      if (why === 'tier') return 'المفتاح سليم، بس الموديلات دي مش متاحة على حسابك.';
+      if (why === 'net') return 'المتصفح مش عارف يوصل لجوجل من الشبكة دي (شبكة أو حجب). المفتاح محفوظ.';
+      if (why === 'key') return 'جوجل رفض المفتاح: بيقول إنه مش مفتاح صالح.';
+      return 'المفتاح مش راضي يشتغل، وتفاصيل رد جوجل تحت.';
     }
     return 'المفتاح محفوظ على جهازك. دوس "احفظ واختبر المفتاح" وأنا أقولك يشتغل ولا لأ.';
+  }
+  /* رد جوجل نفسه، من غير المفتاح: كود الحالة واسم الخطأ ورسالته */
+  function keyDetails() {
+    var st = S.state;
+    var x = st.ai && st.ai.status;
+    if (!x || !x.at || x.ok) return '';
+    var rows = [];
+    rows.push('HTTP ' + (x.http || '—') + (x.tries ? '  (tries: ' + x.tries + ')' : ''));
+    rows.push('status: ' + (x.code || '—'));
+    if (x.model) rows.push('model: ' + x.model);
+    rows.push('message: ' + (x.msg || '—'));
+    var body = rows.join('\n');
+    return '<details class="om-det"><summary>تفاصيل رد جوجل</summary><pre dir="ltr">' + esc(body) + '</pre></details>';
+  }
+  /* مفتاح جديد مفيهوش أي قيود: أسهل طريق لو القديم متقيد */
+  function keyFallback() {
+    if (S.keyState() === 'ok' || S.keyState() === 'none') return '';
+    return '<p class="om-hint om-hint--tight">أسهل حل: اعمل مفتاح جديد من ' +
+      '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" dir="ltr">aistudio.google.com/apikey</a>' +
+      ' والصقه هنا. المفتاح الجديد بيشتغل على طول من غير قيود.</p>';
   }
 
   function vSettings() {
@@ -3006,6 +3073,7 @@ window.OMUI = (function () {
     h += '<div class="om-set-sec"><div class="om-set-h">المساعد الذكي</div><div class="om-card">' +
       '<div class="om-field"><label>مفتاح Gemini</label><input type="password" data-bind="aikey" value="' + esc(st.ai.key) + '" placeholder="الصق المفتاح هنا" dir="ltr" style="text-align:left;direction:ltr"></div>' +
       '<p class="om-hint om-hint--tight">' + esc(keyHint()) + '</p>' +
+      keyDetails() + keyFallback() +
       '<div class="om-pc-btns"><button class="om-btn om-btn--sm" data-a="save-key">' + (st.ai.checking ? 'بجرب المفتاح…' : 'احفظ واختبر المفتاح') + '</button>' +
       (S.hasKey() ? '<button class="om-btn om-btn--sm om-btn--ghost om-btn--flat" data-a="clear-key">امسحه</button>' : '') +
       '</div>' +
