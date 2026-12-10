@@ -1,4 +1,4 @@
-window.__OMNIA_VER='34';
+window.__OMNIA_VER='35';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -7762,7 +7762,10 @@ window.OMEXP_PROMPT = (function () {
     var u = ui();
     switch (name) {
       case 'set-lang': u.lang = v; S.save(); rr(); return true;
-      case 'set-theme': u.theme = v; S.save(); rr(); return true;
+      case 'set-theme':
+        u.theme = v; S.save();
+        if (window.Omnia && window.Omnia.theme) window.Omnia.theme();
+        rr(); return true;
       case 'set-voice': S.state.ai.voice = v; S.save(); rr(); return true;
       case 'reset-guide': S.state.ui.seenIntro = 0; S.save(); rr(); return true;
     }
@@ -7855,7 +7858,8 @@ window.OMEXP_PROMPT = (function () {
     h += '<div class="om-rem-hero"><div class="om-rem-hero-i">' + ic('clock') + '</div>' +
       '<div><b>خليك ملتزم بميعادك</b><span>اسمح بإشعارات الجهاز لتنبيهات جلسات المذاكرة والراحة.</span></div></div>' +
       '<button class="om-btn om-btn--sm' + (perm === 'granted' ? ' om-btn--ghost' : '') + '" data-a="rem-perm" style="margin-top:10px;width:100%">' +
-      (perm === 'granted' ? 'الإشعارات مسموحة' : 'السماح بالإشعارات') + '</button>';
+      (perm === 'granted' ? 'الإشعارات مسموحة' : 'السماح بالإشعارات') + '</button>' +
+      '<p class="om-set-note">التنبيهات بتشتغل والتطبيق مفتوح بس. مفيش تنبيه بيوصل والتطبيق مقفول.</p>';
 
     h += '<div class="om-set-h2">تذكير جديد</div><div class="om-set-card">' +
       '<div class="om-field"><label>العنوان</label><input type="text" data-bind="remtitle" value="' + esc(r.title) + '" placeholder="مثال: مراجعة الفصل الثالث"></div>' +
@@ -8010,6 +8014,7 @@ window.OMEXP_PROMPT = (function () {
     var pos = sc ? sc.scrollTop : 0;
     var sheet = U.sheet();
     app.innerHTML = currentView() + sheet + (U.printLayer ? U.printLayer() : '') + fileInput();
+    applyTheme();
     if (pos) {
       var ns = app.querySelector('.om-scroll');
       if (ns) ns.scrollTop = pos;
@@ -8313,6 +8318,13 @@ window.OMEXP_PROMPT = (function () {
       if (p.sessions[k].i === i + 1) return p.sessions[k];
     }
     return null;
+  }
+
+  /* المظهر: داكن افتراضيًا، والفاتح بيتفعّل من الإعدادات */
+  function applyTheme() {
+    if (!app) return;
+    var t = (S.state.ui && S.state.ui.theme) || 'داكن';
+    app.classList.toggle('is-light', t === 'فاتح');
   }
 
   /* ---------------- timer tick ---------------- */
@@ -9357,10 +9369,10 @@ window.OMEXP_PROMPT = (function () {
       S.state.ai.checking = true;
       S.checkKey().then(function () { S.state.ai.checking = false; S.save(); render(); });
     }
-    return { render: function () { render(); }, go: go };
+    return { render: function () { render(); }, go: go, theme: applyTheme };
   }
 
-  window.Omnia = { createApp: createApp, render: function () { render(); }, go: go, act: function (n, v) { act(n, v); } };
+  window.Omnia = { createApp: createApp, render: function () { render(); }, go: go, act: function (n, v) { act(n, v); }, theme: applyTheme };
   Object.defineProperty(window.Omnia, 'state', { get: function () { return S.state; } });
 
   function auto() {

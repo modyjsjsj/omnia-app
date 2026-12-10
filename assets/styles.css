@@ -2402,3 +2402,93 @@ label.om-sheet-row { cursor: pointer; }
 .om-rem { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .om-rem b { display: block; font-size: 12.5px; }
 .om-rem span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+/* ============ المظهر الفاتح (لوحة المرجع) ============ */
+.om-app.is-light {
+    --bg: #F7F3E8;
+    --bg-2: #FCF8EF;
+    --card: #FFFFFF;
+    --card-2: #F6F1E5;
+    --line: rgba(30, 25, 15, 0.10);
+    --line-2: rgba(30, 25, 15, 0.18);
+    --ink: #1E1B16;
+    --ink-2: #4A463E;
+    --muted: #8A8377;
+    --gold: #C89B2A;
+    --gold-2: #A9801A;
+    --gold-deep: #B4871D;
+    --gold-soft: rgba(200, 155, 42, 0.14);
+    --gold-soft-2: rgba(200, 155, 42, 0.07);
+    --gold-line: rgba(200, 155, 42, 0.38);
+    --green: #2F8A5B;
+    --green-soft: rgba(47, 138, 91, 0.12);
+    --red: #C4524A;
+    --red-soft: rgba(196, 82, 74, 0.10);
+    background: var(--bg);
+    color: var(--ink);
+}
+/* الأسطح البيضاء الشفافة بتنعكس في الفاتح */
+.om-app.is-light .om-round,
+.om-app.is-light .om-iconbtn,
+.om-app.is-light .om-back { background: rgba(30, 25, 15, 0.06); color: var(--ink); }
+.om-app.is-light .om-round--gold { background: var(--gold); color: #fff; }
+.om-app.is-light .om-less-pill { background: rgba(30, 25, 15, 0.05); }
+.om-app.is-light .om-set-sw { background: rgba(30, 25, 15, 0.16); }
+.om-app.is-light .om-set-sw i { background: #fff; }
+.om-app.is-light .om-set-sw.is-on { background: var(--gold); }
+.om-app.is-light .om-pg-bar,
+.om-app.is-light .om-pl-prog-bar,
+.om-app.is-light .om-pg-col i,
+.om-app.is-light .om-track,
+.om-app.is-light .om-less-bar { background: rgba(30, 25, 15, 0.12); }
+.om-app.is-light .om-pg-col i.is-ok { background: var(--gold); }
+.om-app.is-light .om-pg-cell { background: rgba(30, 25, 15, 0.07); }
+.om-app.is-light .om-pg-cell--1 { background: rgba(200, 155, 42, 0.28); }
+.om-app.is-light .om-pg-cell--2 { background: rgba(200, 155, 42, 0.48); }
+.om-app.is-light .om-pg-cell--3 { background: rgba(200, 155, 42, 0.72); }
+.om-app.is-light .om-pg-cell--4 { background: var(--gold); }
+.om-app.is-light .om-pl-input,
+.om-app.is-light .om-field input,
+.om-app.is-light .om-field select,
+.om-app.is-light input,
+.om-app.is-light textarea,
+.om-app.is-light select { background: #fff; color: var(--ink); border-color: var(--line-2); }
+.om-app.is-light .om-hub-empty,
+.om-app.is-light .om-pl-empty,
+.om-app.is-light .om-pg-empty,
+.om-app.is-light .om-pl-sess,
+.om-app.is-light .om-pl-pick,
+.om-app.is-light .om-pl-opt,
+.om-app.is-light .om-set-chip,
+.om-app.is-light .om-pl-chip,
+.om-app.is-light .om-wk-topic,
+.om-app.is-light .om-pl-ib { background: rgba(30, 25, 15, 0.04); }
+.om-app.is-light .om-pl-opt.is-on,
+.om-app.is-light .om-set-chip.is-on,
+.om-app.is-light .om-pl-chip.is-on { background: var(--gold-soft); }
+.om-app.is-light .om-pg-ring::after { background: var(--card); }
+.om-app.is-light .om-pg-ring { background: conic-gradient(var(--gold) calc(var(--v) * 1%), rgba(30,25,15,.10) 0); }
+.om-app.is-light .om-pl-sheet { background: rgba(20, 16, 10, 0.35); }
+.om-app.is-light .om-toast { background: #2A261E; color: #fff; }
+.om-app.is-light .om-btn--ghost { background: rgba(30, 25, 15, 0.05); color: var(--ink); border-color: var(--line-2); }
+.om-app.is-light .om-card,
+.om-app.is-light .om-set-card,
+.om-app.is-light .om-pl-card,
+.om-app.is-light .om-pg-card,
+.om-app.is-light .om-wk-card,
+.om-app.is-light .om-nt,
+.om-app.is-light .om-ex,
+.om-app.is-light .om-rem { box-shadow: 0 1px 2px rgba(30, 25, 15, 0.05); }
+/* الهيرو في الفاتح: تدرّج من لون الورق بدل الأسود */
+.om-app.is-light .om-hero::after {
+    background: linear-gradient(180deg, rgba(247, 243, 232, .90) 0%, rgba(247, 243, 232, .86) 40%, rgba(247, 243, 232, .97) 78%, var(--bg) 100%);
+}
+.om-app.is-light .om-app--wall .om-hero::before { opacity: .35; }
+.om-app.is-light .om-hero::before { filter: blur(2px) saturate(1.02) brightness(1.06); }
+.om-app.is-light .om-hero::before { opacity: 0; }
+.om-app.is-light .om-app--wall .om-hero::before { opacity: .28; }
+.om-app.is-light .om-hero .om-sub,
+.om-app.is-light .om-hero .om-hi-sub { color: rgba(30, 25, 15, 0.62); }
+.om-app.is-light .om-hero .om-brand b { color: var(--ink); }
+.om-app.is-light .om-sess-quote { color: var(--ink-2); }
+.om-app.is-light .om-subj-bar,
+.om-app.is-light .om-cont-b { background: rgba(30, 25, 15, 0.10); }
