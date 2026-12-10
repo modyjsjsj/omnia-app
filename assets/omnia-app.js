@@ -467,6 +467,15 @@ window.OMS = (function () {
     'gemini-flash-latest'
   ];
 
+  /* google being busy is not the model being gone: it is worth one retry */
+  function busyProblem(status, msg) {
+    var m = String(msg || '');
+    if (status === 429 || status === 503 || status === 500 || status === 502 || status === 504) return true;
+    return /high demand|overloaded|try again later|temporarily|resource.?exhausted|unavailable|spike/i.test(m);
+  }
+
+  function wait(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+
   function modelProblem(status, msg) {
     var m = String(msg || '');
     if (status === 404) return true;
@@ -519,7 +528,8 @@ window.OMS = (function () {
       if (!res.ok) {
         var msg = (res.j && res.j.error && res.j.error.message) || ('HTTP ' + res.status);
         var e = new Error(msg);
-        e.modelGone = modelProblem(res.status, msg);
+        e.modelGone = modelProblem(res.status, msg) && !busyProblem(res.status, msg);
+        e.busy = !e.modelGone && busyProblem(res.status, msg);
         throw e;
       }
       var cand = (res.j && res.j.candidates && res.j.candidates[0]) || null;
@@ -530,15 +540,29 @@ window.OMS = (function () {
     });
   }
 
-  function tryQueue(queue, key, body) {
-    if (!queue.length) return Promise.reject(new Error('nomodel'));
+  function tryQueue(queue, key, body, seen) {
+    seen = seen || { retried: {}, busy: false };
+    if (!queue.length) {
+      var err = new Error(seen.busy ? 'busy' : 'nomodel');
+      if (seen.busy) err.friendly = 'جوجل مشغول دلوقتي (ضغط مؤقت على السيرفر). استنى دقيقة وجرّب تاني.';
+      else err.friendly = 'موديل Gemini اللي التطبيق بيستخدمه مش متاح لحسابك دلوقتي. حدّث الصفحة وجرّب تاني، ولو لسه بيحصل اعمل مفتاح جديد من aistudio.google.com/apikey.';
+      return Promise.reject(err);
+    }
     var name = queue[0], rest = queue.slice(1);
     return callModel(name, key, body).then(function (text) {
       state.ai.model = name;
       try { save(); } catch (e) {}
       return text;
     })['catch'](function (e) {
-      if (e && e.modelGone) return tryQueue(rest, key, body);
+      if (e && e.busy && !seen.retried[name]) {
+        seen.retried[name] = 1;
+        seen.busy = true;
+        return wait(1200).then(function () { return tryQueue(queue, key, body, seen); });
+      }
+      if (e && (e.modelGone || e.busy)) {
+        if (e.busy) seen.busy = true;
+        return tryQueue(rest, key, body, seen);
+      }
       throw e;
     });
   }
@@ -561,13 +585,31 @@ window.OMS = (function () {
         if (names.indexOf(state.ai.model) < 0) state.ai.model = names[0];
       }
       return tryQueue(modelQueue(), key, body);
-    })['catch'](function (e) {
-      if (e && e.message === 'nomodel') {
-        var err = new Error('nomodel');
-        err.friendly = 'موديل Gemini اللي التطبيق بيستخدمه مش متاح لحسابك دلوقتي. حدّث الصفحة وجرّب تاني، ولو لسه بيحصل اعمل مفتاح جديد من aistudio.google.com/apikey.';
-        throw err;
+    });
+  }
+
+  /* read a page image: for scanned books with no text layer */
+  function askGeminiVision(dataUrl, prompt) {
+    var key = state.ai.key;
+    if (!key) return Promise.reject(new Error('nokey'));
+    var m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+    if (!m) return Promise.reject(new Error('badimage'));
+    var body = {
+      contents: [{
+        role: 'user',
+        parts: [
+          { text: prompt || 'استخرج كل النص اللي في الصورة زي ما هو، سطر لكل سطر، من غير أي تعليق أو إضافة.' },
+          { inline_data: { mime_type: m[1], data: m[2] } }
+        ]
+      }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 2000 }
+    };
+    return listModels(key).then(function (names) {
+      if (names.length) {
+        state.ai.models = names;
+        if (names.indexOf(state.ai.model) < 0) state.ai.model = names[0];
       }
-      throw e;
+      return tryQueue(modelQueue(), key, body);
     });
   }
 
@@ -609,6 +651,7 @@ window.OMS = (function () {
     resetQuiz: resetQuiz,
     relevantPages: relevantPages,
     askGemini: askGemini,
+    askGeminiVision: askGeminiVision,
     splitPage: splitPage,
     ar: ar,
     fmtClock: fmtClock,
@@ -693,6 +736,36 @@ window.OMT = (function () {
     return out;
   }
   function words(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+
+  /* ---- is this actually words, or a token / a scan with no text layer? ---- */
+  function isReadableLine(l) {
+    var t = String(l == null ? '' : l).trim();
+    if (t.length < 8) return false;
+    var letters = (t.match(/[A-Za-z\u0600-\u06FF]/g) || []).length;
+    if (letters < 8) return false;
+    if (letters / t.length < 0.45) return false;
+    var real = t.split(/\s+/).filter(function (w) { return /[A-Za-z\u0600-\u06FF]{2,}/.test(w); });
+    if (!real.length) return false;
+    if (real.length === 1 && t.length > 24) return false;      /* one long token: a key, a hash, base64 */
+    return true;
+  }
+  function readableLines(lines) { return (lines || []).filter(isReadableLine); }
+  function looksLikeSecret(t) {
+    var x = String(t || '').trim();
+    if (!x) return false;
+    if (/^(AIza[0-9A-Za-z_\-]{16,}|AQ\.[A-Za-z0-9_\-\.]{16,}|sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,})$/.test(x)) return true;
+    /* a single blob with no spaces and no sentence in it */
+    return !/\s/.test(x) && x.length >= 28 && /^[A-Za-z0-9_\-\.]+$/.test(x);
+  }
+  /* how much of a page list is real text */
+  function textQuality(pages) {
+    var read = 0, lines = 0;
+    (pages || []).forEach(function (p) {
+      var ok = readableLines(p && p.lines);
+      if (ok.length) { read++; lines += ok.length; }
+    });
+    return { pages: (pages || []).length, read: read, lines: lines };
+  }
 
   function clean(t) {
     t = String(t || '').replace(/\s+/g, ' ').trim();
@@ -1153,7 +1226,8 @@ window.OMT = (function () {
 
   return {
     doc: doc, pageCount: pageCount, pages: pages, pageObj: pageObj, lines: lines, fromPdf: fromPdf,
-    sentences: sentences, allSentences: allSentences, terms: terms, termsInLine: termsInLine, displayLines: displayLines,
+    sentences: sentences, allSentences: allSentences,
+    isReadableLine: isReadableLine, readableLines: readableLines, looksLikeSecret: looksLikeSecret, textQuality: textQuality, terms: terms, termsInLine: termsInLine, displayLines: displayLines,
     numbers: numbers, buildQuiz: buildQuiz, buildDeck: buildDeck, buildMap: buildMap,
     solveSet: solveSet, summaryFor: summaryFor, cap: cap
   };
@@ -2495,8 +2569,10 @@ window.OMUI = (function () {
     h += '<p class="om-hint om-hint--tight" style="margin:0 2px 14px">أمنية مبتحطش أي محتوى دراسة من عندها. اللي بترفعه إنت هو اللي بتشتغل عليه، وبيتحفظ على جهازك.</p>';
 
     if (d) {
+      var readCount = d.readable || T.pageCount();
       h += '<div class="om-doccard"><span class="om-doccard-i">' + ic('book') + '</span>' +
-        '<span class="om-doccard-t"><b>' + ltr(esc(d.name)) + '</b><span>' + S.ar(T.pageCount()) + ' صفحة • ' +
+        '<span class="om-doccard-t"><b>' + ltr(esc(d.name)) + '</b><span>' + S.ar(readCount) + ' صفحة فيها نص' +
+        (readCount < T.pageCount() ? ' من ' + S.ar(T.pageCount()) : '') + ' • ' +
         S.ar(T.terms().length) + ' مصطلح • ' + S.ar(d.lines || 0) + ' سطر</span></span></div>' +
         '<div class="om-gap"></div>';
     }
@@ -2515,8 +2591,21 @@ window.OMUI = (function () {
     h += '<div style="margin-top:10px"><button class="om-btn om-btn--sm' + (S.state.ui.paste ? '' : ' om-btn--ghost') + '" data-a="doc-save">' + ic('check') + 'استخدم النص</button></div>';
     h += '</div>';
 
-    if (busy) h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span><p class="om-hint" style="margin-top:8px">بستخرج نص كل صفحة…</p></div>';
+    if (busy === 'vision') {
+      h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span><p class="om-hint" style="margin-top:8px">بقرا الصفحات بالصور… ' +
+        S.ar(S.state.ui.visionN || 0) + ' / ' + S.ar(S.state.ui.visionTotal || 0) + '</p></div>';
+    } else if (busy) {
+      h += '<div class="om-ai-card"><span class="om-typing"><i></i><i></i><i></i></span><p class="om-hint" style="margin-top:8px">بستخرج نص كل صفحة…</p></div>';
+    }
     if (err) h += '<div class="om-note om-note--err">' + ic('alert') + '<span>' + esc(err) + '</span></div>';
+    if (S.state.ui.pdfScan && !busy) {
+      h += '<div class="om-note">' + ic('key') + '<span>الصفحات دي صور، فمفيش نص جوه الملف. ' +
+        (S.state.ai.key ? 'أقدر أقراها بالصور بالذكاء وأستخرج النص.' : 'لو ضفت مفتاح Gemini من الإعدادات أقدر أقراها بالصور، أو صوّر الصفحة بالكاميرا وارفعها.') +
+        '</span></div>';
+      if (S.state.ai.key) {
+        h += '<div class="om-gap"></div><button class="om-btn" data-a="pdf-vision">' + ic('spark') + 'اقراها بالصور بالذكاء</button>';
+      }
+    }
     if (d) h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost om-btn--flat" data-a="doc-clear">' + ic('trash') + 'امسح الكتاب ده</button>';
     h += '<div class="om-gap-l"></div></div></div>';
     return h;
@@ -3235,8 +3324,15 @@ window.OMUI = (function () {
       render(true);
       return;
     }
+    var nm = String(file.name || '');
+    if (!/\.pdf$/i.test(nm) && file.type !== 'application/pdf') {
+      S.state.ui.pdfErr = 'ده مش ملف PDF. اختار ملف بينتهي بـ.pdf.';
+      render(true);
+      return;
+    }
     S.state.ui.busy = 'pdf';
     S.state.ui.pdfErr = '';
+    S.state.ui.pdfScan = false;
     S.save();
     render(true);
     window.OMP.inspect(file).then(function (info) {
@@ -3249,8 +3345,19 @@ window.OMUI = (function () {
         var pages = (res || []).map(function (p) {
           return { n: p.n, lines: (p.lines || []).filter(function (l) { return String(l).trim().length > 1; }) };
         });
-        setDoc({ name: info.name, src: 'pdf', pages: pages });
+        var q = window.OMT ? window.OMT.textQuality(pages) : { read: pages.length, lines: 0 };
         S.state.ui.busy = '';
+        /* a scan has no text layer: never present that as the book */
+        if (!q.read) {
+          S.state.ui.pdfErr = 'الملف ده مفيهوش نص مقروء — صفحاته صور أو سكانر، ومفيش كلمة اتقرأت منه.';
+          S.state.ui.pdfScan = true;
+          S.state.ui.scanPages = info.pages;
+          S.state.ui.pdfName = info.name;
+          S.save();
+          render(true);
+          return false;
+        }
+        setDoc({ name: info.name, src: 'pdf', pages: pages, readable: q.read });
         if (!String(w.title || '').trim()) w.title = 'خطة ' + info.name.replace(/\.pdf$/i, '');
         S.save();
         go('hub');
@@ -3258,9 +3365,60 @@ window.OMUI = (function () {
       });
     })['catch'](function () {
       S.state.ui.busy = '';
-      S.state.ui.pdfErr = 'مش قادر أقرأ الملف ده. جرّب PDF تاني (الملفات الممسوحة كصور مش بتنفع).';
+      S.state.ui.pdfErr = 'مش قادر أقرأ الملف ده. جرّب PDF تاني.';
       S.save();
       render(true);
+    });
+  }
+
+  /* scanned pages: read them as images through the model, a page at a time */
+  function readPagesByVision() {
+    var d = S.state.doc;
+    if (!window.OMP) return;
+    var total = (d && d.pages.length) || S.state.ui.scanPages || 0;
+    if (!total) { S.state.ui.pdfErr = 'ارفع ملف PDF الأول.'; render(true); return; }
+    if (!S.state.ai.key) {
+      S.state.ui.pdfErr = 'محتاج مفتاح Gemini من الإعدادات عشان أقرا الصفحات بالصور. أو صوّر الصفحة بالكاميرا وارفعها.';
+      render(true);
+      return;
+    }
+    var nums = [];
+    for (var i = 1; i <= Math.min(20, total); i++) nums.push(i);
+    S.state.ui.busy = 'vision';
+    S.state.ui.visionN = 0;
+    S.state.ui.visionTotal = nums.length;
+    S.state.ui.pdfErr = '';
+    render(true);
+    var out = [];
+    var chain = Promise.resolve();
+    nums.forEach(function (n) {
+      chain = chain.then(function () {
+        return window.OMP.pageImage(n, 1100).then(function (url) {
+          return S.askGeminiVision(url).then(function (txt) {
+            var lines = String(txt || '').split('\n').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+            if (lines.length) out.push({ n: n, lines: lines });
+          })['catch'](function () {});
+        }).then(function () {
+          S.state.ui.visionN = (S.state.ui.visionN || 0) + 1;
+          render(true);
+        })['catch'](function () {
+          S.state.ui.visionN = (S.state.ui.visionN || 0) + 1;
+          render(true);
+        });
+      });
+    });
+    chain.then(function () {
+      S.state.ui.busy = '';
+      var q = window.OMT ? window.OMT.textQuality(out) : { read: out.length };
+      if (!q.read) {
+        S.state.ui.pdfErr = 'مقدرتش أطلع نص من الصفحات دي. جرّب صورة أوضح أو ملف تاني.';
+        S.save(); render(true);
+        return;
+      }
+      setDoc({ name: (d && d.name) || S.state.ui.pdfName || 'book.pdf', src: 'pdf', pages: out, readable: q.read });
+      S.state.ui.pdfScan = false;
+      S.save();
+      go('hub');
     });
   }
 
@@ -3565,6 +3723,8 @@ window.OMUI = (function () {
       case 'wiz-goto':
         if (+v < w.step) { w.step = +v; S.save(); render(); scrollToStep(w.step); }
         return;
+      case 'pdf-vision':
+        readPagesByVision(); return;
       case 'book-upload':
         var bf = app.querySelector('#om-bookfile');
         if (bf) bf.click();
@@ -3790,7 +3950,19 @@ window.OMUI = (function () {
         go(mod.page);
         return;
       case 'doc-save':
-        var dt = docFromText(S.state.ui.paste, 'النص اللي رفعته');
+        var pasted = String(S.state.ui.paste || '').trim();
+        if (!pasted) { S.state.ui.pdfErr = 'النص فاضي. الزق محتوى الأول.'; render(true); return; }
+        if (window.OMT && window.OMT.looksLikeSecret(pasted)) {
+          S.state.ui.pdfErr = 'اللي لزقته شكله مفتاح أو كود، مش نص مذاكرة. المفتاح مكانه في الإعدادات، وهنا الزق نص المحاضرة.';
+          render(true); return;
+        }
+        var okLines = window.OMT ? window.OMT.readableLines(pasted.split(/\n+/)) : [pasted];
+        var okWords = okLines.join(' ').split(/\s+/).filter(Boolean).length;
+        if (okLines.length < 2 && okWords < 8) {
+          S.state.ui.pdfErr = 'اللي لزقته مش نص مذاكرة — محتاج جمل كاملة. الزق نص المحاضرة من الكتاب.';
+          render(true); return;
+        }
+        var dt = docFromText(pasted, 'النص اللي رفعته');
         if (!dt) { S.state.ui.pdfErr = 'النص فاضي. الزق محتوى الأول.'; render(true); return; }
         setDoc(dt);
         S.state.ui.pdfErr = '';
@@ -3998,8 +4170,10 @@ window.OMUI = (function () {
     while (t && t !== app && !(t.getAttribute && t.getAttribute('data-a'))) t = t.parentNode;
     if (!t || t === app) return;
     var name = t.getAttribute('data-a');
+    /* the markup navigates with data-to; data-v is the general value slot */
     /* data-to is the older markup name; accept either so any markup works */
     var v = t.getAttribute('data-v') || t.getAttribute('data-to');
+    if (v == null) v = t.getAttribute('data-to');
     if (name === 'sheet-close' && e.target !== t) return;
     act(name, v, t);
   }
