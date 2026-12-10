@@ -10,6 +10,9 @@ window.OMS = (function () {
   'use strict';
 
   var KEY = 'omnia.v3';
+  /* المفتاح بيتحفظ في مكان لوحده كمان: لو بيانات الكتاب كبرت والبلوب الكبير مش اتحفظ،
+     المفتاح يفضل موجود بعد ما يقفل التطبيق ويفتحه */
+  var KEYONLY = 'omnia.key';
   var DATA = window.OM;
 
   /* ---------- catalogue ---------- */
@@ -69,6 +72,9 @@ window.OMS = (function () {
       state = Object.assign(base, saved);
       state.wizard = Object.assign(base.wizard, saved.wizard || {});
       state.ai = Object.assign(base.ai, saved.ai || {});
+      var onlyKey = '';
+      try { onlyKey = localStorage.getItem(KEYONLY) || ''; } catch (e) {}
+      state.ai.key = cleanKey(onlyKey || state.ai.key);
       state.ui = Object.assign(base.ui, saved.ui || {});
       /* builds before the empty-start change carried the old chapter; drop anything
          that points at a book which is no longer there */
@@ -92,13 +98,44 @@ window.OMS = (function () {
     } catch (e) { return state; }
   }
 
+  var storeOk = true;
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    saveKeyOnly();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); storeOk = true; }
+    catch (e) { storeOk = false; }
+  }
+  function storageOk() { return storeOk; }
+
+  /* ---------- المفتاح ---------- */
+  /* مفيش أي حكم على شكل المفتاح: أي نص مش فاضي بنجيبه، والـ API هو اللي يحكم */
+  function cleanKey(v) { return String(v == null ? '' : v).replace(/\s+/g, ''); }
+  function hasKey() { return !!(state.ai && cleanKey(state.ai.key)); }
+  function keyState() {
+    if (!hasKey()) return 'none';
+    var st = state.ai.status;
+    if (!st || !st.at) return 'unknown';
+    if (st.ok) return 'ok';
+    if (st.why === 'busy') return 'busy';
+    return 'bad';
+  }
+  function saveKeyOnly() {
+    try {
+      if (state.ai && state.ai.key) localStorage.setItem(KEYONLY, state.ai.key);
+      else localStorage.removeItem(KEYONLY);
+    } catch (e) {}
+  }
+  function setKey(v) {
+    if (!state.ai) state.ai = {};
+    state.ai.key = cleanKey(v);
+    state.ai.status = null;
+    save();
+    return state.ai.key;
   }
 
   function reset() {
     state = defaults();
     try { localStorage.removeItem(KEY); } catch (e) {}
+    try { localStorage.removeItem(KEYONLY); } catch (e) {}
     save();
   }
 
@@ -462,15 +499,12 @@ window.OMS = (function () {
 
   var API = 'https://generativelanguage.googleapis.com/v1beta';
 
-  /* Google retires model names; these are tried in order after whatever the key itself offers.
-     The first entry is the name the API returned when it retired the old one. */
+  /* أسماء الموديلات بتتغير: دي الموديلات اللي الخطة المجانية بتخدمها فعلاً
+     (من صفحة أسعار Gemini API في 10 ديسمبر 2026). أي اسم مش هنا مش بنستخدمه. */
   var MODELS = [
     'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-2.5-flash',
-    'gemini-flash-latest'
+    'gemini-3.6-flash'
   ];
 
   /* google being busy is not the model being gone: it is worth one retry */
@@ -574,7 +608,7 @@ window.OMS = (function () {
   }
 
   function askGemini(prompt, pages) {
-    var key = state.ai.key;
+    var key = cleanKey(state.ai.key);
     if (!key) return Promise.reject(new Error('nokey'));
     var body = {
       systemInstruction: { parts: [{ text: SYS }] },
@@ -596,7 +630,7 @@ window.OMS = (function () {
 
   /* read a page image: for scanned books with no text layer */
   function askGeminiVision(dataUrl, prompt) {
-    var key = state.ai.key;
+    var key = cleanKey(state.ai.key);
     if (!key) return Promise.reject(new Error('nokey'));
     var m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
     if (!m) return Promise.reject(new Error('badimage'));
@@ -619,6 +653,44 @@ window.OMS = (function () {
     });
   }
 
+  /* تجربة واحدة رخيصة على أول موديل مجاني: الرد هو الحكم على المفتاح، مش شكل المفتاح */
+  function checkKey(key) {
+    var k = cleanKey(key || (state.ai && state.ai.key));
+    if (!k) { state.ai.status = null; save(); return Promise.resolve({ ok: false, why: 'empty' }); }
+    var body = {
+      contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة: تمام' }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 8 }
+    };
+    var bad = 0, tier = 0, busy = 0, net = 0;
+    function done(why, ok) {
+      state.ai.status = { ok: !!ok, why: why, at: Date.now() };
+      save();
+      return { ok: !!ok, why: why };
+    }
+    function one(i) {
+      if (i >= MODELS.length) return done(bad ? 'key' : tier ? 'tier' : busy ? 'busy' : 'net', false);
+      var url = API + '/models/' + MODELS[i] + ':generateContent?key=' + encodeURIComponent(k);
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }, function () { return { s: r.status, j: {} }; }); })
+        .then(function (res) {
+          if (res.s >= 200 && res.s < 300) {
+            state.ai.model = MODELS[i];
+            state.ai.models = MODELS.slice();
+            return done('ok', true);
+          }
+          var msg = String(((res.j || {}).error || {}).message || '');
+          if (res.s === 429) busy = 1;
+          else if (res.s === 404) tier = 1;
+          else if (res.s === 400 || res.s === 401 || res.s === 403) {
+            if (res.s !== 400 || /api key|api_key|invalid|expired|permission|denied|unregistered|not valid/i.test(msg)) bad = 1;
+            else tier = 1;
+          } else net = 1;
+          return one(i + 1);
+        })['catch'](function () { net = 1; return one(i + 1); });
+    }
+    return Promise.resolve().then(function () { return one(0); });
+  }
+
   function splitPage(text) {
     var m = text.match(/الصفحة\s*[:：]?\s*([0-9\u0660-\u0669]+)/);
     var page = null;
@@ -636,6 +708,12 @@ window.OMS = (function () {
     defaults: defaults,
     load: load,
     save: save,
+    hasKey: hasKey,
+    keyState: keyState,
+    setKey: setKey,
+    cleanKey: cleanKey,
+    checkKey: checkKey,
+    storageOk: storageOk,
     reset: reset,
     clone: clone,
     book: book,
@@ -1594,6 +1672,8 @@ window.OMSRS = (function () {
   /* ---------------- الصوت ---------------- */
   var synth = (typeof window !== 'undefined' && window.speechSynthesis) || null;
   var cacheVoices = null;
+  var spoken = 0, endCb = null, failCb = null;
+  var ctx = null, audioSrc = null, ttsOn = false;
   function voices() {
     if (!synth) return [];
     var v = [];
@@ -1601,70 +1681,143 @@ window.OMSRS = (function () {
     if (v.length) cacheVoices = v;
     return cacheVoices || v;
   }
-  function arVoice() {
-    var v = voices();
-    for (var i = 0; i < v.length; i++) {
-      if (/^ar(\b|-|_)/i.test(String(v[i].lang || ''))) return v[i];
+  /* صوت الجهاز نفسه: عربي للنص العربي وإنجليزي للنص الإنجليزي */
+  function pickVoice(ar) {
+    var v = voices(), i;
+    var want = ar ? /^ar(\b|-|_)/i : /^en(\b|-|_)/i;
+    for (i = 0; i < v.length; i++) {
+      var lang = String(v[i].lang || '');
+      if (!want.test(lang)) continue;
+      if (ar && /^ar-eg/i.test(lang)) return v[i];
+      return v[i];
     }
     return null;
   }
   function hasArabic(s) { return /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(s || '')); }
-  function speak(text) {
+  /* النصوص الطويلة بتتقطع، وإلا المتصفح بيقطع الصوت في النص */
+  function pack(text, max) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    var parts = t.replace(/([.!?؟])\s+/g, '$1\n').split('\n');
+    var out = [], cur = '';
+    parts.forEach(function (p) {
+      p = String(p || '').trim();
+      if (!p) return;
+      if (!cur) { cur = p; return; }
+      if ((cur + ' ' + p).length <= max) { cur += ' ' + p; return; }
+      out.push(cur);
+      cur = p;
+    });
+    if (cur) out.push(cur);
+    var final = [];
+    out.forEach(function (c) {
+      if (c.length <= max * 1.6) { final.push(c); return; }
+      var w = c.split(' '), line = '';
+      w.forEach(function (x) {
+        if (!line) { line = x; return; }
+        if ((line + ' ' + x).length <= max) { line += ' ' + x; return; }
+        final.push(line); line = x;
+      });
+      if (line) final.push(line);
+    });
+    return final;
+  }
+  function speakText(text, opts) {
+    opts = opts || {};
     stopSpeak();
-    if (!synth) return { ok: false, why: 'nosynth' };
     var body = String(text || '').trim();
     if (!body) return { ok: false, why: 'empty' };
-    var v = arVoice();
-    if (!v) return { ok: false, why: 'novoice' };
-    var u = new SpeechSynthesisUtterance(body.slice(0, 4000));
-    u.voice = v;
-    u.lang = v.lang || 'ar-EG';
-    u.rate = 0.95;
-    try { synth.speak(u); } catch (e) { return { ok: false, why: 'nosynth' }; }
-    return { ok: true, voice: v.name };
+    var ar = hasArabic(body);
+    var v = pickVoice(ar);
+    var key = S.cleanKey(S.state.ai && S.state.ai.key);
+    function device() {
+      if (!synth || !v) return false;
+      var list = pack(body, 180);
+      if (!list.length) return false;
+      for (var i = 0; i < list.length; i++) {
+        var u = new SpeechSynthesisUtterance(list[i]);
+        u.voice = v;
+        u.lang = v.lang || (ar ? 'ar-EG' : 'en-US');
+        u.rate = ar ? 0.95 : 1;
+        u.pitch = 1;
+        if (i === list.length - 1) {
+          u.onend = function () { spoken = 0; if (endCb) endCb(); };
+          u.onerror = function () { spoken = 0; if (endCb) endCb(); };
+        }
+        try { synth.speak(u); } catch (e) { spoken = 0; return false; }
+      }
+      spoken = 1;
+      return true;
+    }
+    /* الصوت الأوضح من Gemini لما يطلبه هو، أو لما الجهاز مفيهوش صوت ينفع */
+    if (opts.model || !v) {
+      if (key) {
+        ttsOn = true;
+        ttsGemini(body).then(function (out) {
+          if (!playPcm(out.audio, out.rate)) {
+            ttsOn = false;
+            if (!device() && failCb) failCb('noplay');
+          }
+        })['catch'](function (e) {
+          ttsOn = false;
+          if (device()) return;
+          if (failCb) failCb((e && e.message === 'nokey') ? 'nokey' : 'nomodel');
+        });
+        return { ok: true, path: 'model' };
+      }
+      if (!device()) return { ok: false, why: ar ? 'noar' : 'noen' };
+      return { ok: true, path: 'device' };
+    }
+    if (!device()) return { ok: false, why: ar ? 'noar' : 'noen' };
+    return { ok: true, path: 'device' };
   }
-  function stopSpeak() { try { if (synth) synth.cancel(); } catch (e) {} }
-
-  var ctx = null;
   function playPcm(b64, rate) {
-    var bin = atob(b64);
+    var bin = atob(String(b64 || ''));
     var n = bin.length >> 1;
     if (!n) return false;
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return false;
     if (!ctx) ctx = new C();
+    try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
     var ab = ctx.createBuffer(1, n, rate || 24000);
     var ch = ab.getChannelData(0);
     for (var i = 0; i < n; i++) {
       var lo = bin.charCodeAt(i * 2), hi = bin.charCodeAt(i * 2 + 1);
-      var s = ((hi << 8) | lo) << 16 >> 16;
-      ch[i] = s / 32768;
+      var sm = ((hi << 8) | lo) << 16 >> 16;
+      ch[i] = sm / 32768;
     }
-    var src = ctx.createBufferSource();
-    src.buffer = ab;
-    src.connect(ctx.destination);
-    src.start(0);
+    audioSrc = ctx.createBufferSource();
+    audioSrc.buffer = ab;
+    audioSrc.connect(ctx.destination);
+    audioSrc.onended = function () { ttsOn = false; audioSrc = null; if (endCb) endCb(); };
+    audioSrc.start(0);
     return true;
   }
-  /* صوت Gemini: بيتنادى بس لما يبقى فيه مفتاح، ومفيش صوت عربي على الجهاز */
+  /* أصوات Gemini المجانية على الخطة المجانية: 3.8 flash tts و3.8 flash-lite tts.
+     موديلات 2.5 tts بتتقفل يوم 18 ديسمبر 2026، فمش بنستخدمها خالص. */
+  var TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
   function ttsGemini(text) {
-    var key = S.state.ai.key;
+    var key = S.cleanKey(S.state.ai && S.state.ai.key);
     if (!key) return Promise.reject(new Error('nokey'));
-    var models = ['gemini-2.5-flash-preview-tts', 'gemini-2.0-flash-preview-tts'];
     var body = {
-      contents: [{ role: 'user', parts: [{ text: 'اقرا النص ده بصوت هادي وواضح: \n\n' + String(text || '').slice(0, 3000) }] }],
+      contents: [{ role: 'user', parts: [{ text: 'اقرا النص ده بصوت هادي وواضح:\n\n' + String(text || '').slice(0, 3000) }] }],
       generationConfig: {
         responseModalities: ['AUDIO'],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
       }
     };
     function call(i) {
-      if (i >= models.length) return Promise.reject(new Error('nomodel'));
-      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent?key=' + encodeURIComponent(key);
-      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      if (i >= TTS_MODELS.length) return Promise.reject(new Error('nomodel'));
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + TTS_MODELS[i] + ':generateContent?key=' + encodeURIComponent(key);
+      return Promise.resolve()
+        .then(function () {
+          return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        }, function () { return null; })
+        .then(function (r) {
+          if (!r) return call(i + 1);
+          return r.json()['catch'](function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+        })
         .then(function (res) {
-          if (!res.ok) return call(i + 1);
+          if (!res || !res.ok) return call(i + 1);
           var parts = (((res.j.candidates || [])[0] || {}).content || {}).parts || [];
           for (var k = 0; k < parts.length; k++) {
             var inl = parts[k].inlineData || parts[k].inline_data;
@@ -1678,6 +1831,17 @@ window.OMSRS = (function () {
     }
     return call(0);
   }
+  function stopSpeak() {
+    try { if (synth) synth.cancel(); } catch (e) {}
+    try { if (audioSrc) { audioSrc.onended = null; audioSrc.stop(0); } } catch (e) {}
+    audioSrc = null; ttsOn = false; spoken = 0;
+  }
+  function speaking() {
+    if (spoken || ttsOn) return true;
+    try { return !!(synth && synth.speaking); } catch (e) { return false; }
+  }
+  function onDone(fn) { endCb = fn; }
+  function onFail(fn) { failCb = fn; }
 
   /* ---------------- الامتحان: أيام ونقاط ضعف ---------------- */
   function daysLeft() {
@@ -1730,12 +1894,15 @@ window.OMSRS = (function () {
     isSaved: isSaved,
     saveLine: saveLine,
     unsave: unsave,
-    arVoice: arVoice,
+    pickVoice: pickVoice,
     hasArabic: hasArabic,
-    speak: speak,
+    speakText: speakText,
     stopSpeak: stopSpeak,
-    ttsGemini: ttsGemini,
+    speaking: speaking,
+    onDone: onDone,
+    onFail: onFail,
     playPcm: playPcm,
+    ttsGemini: ttsGemini,
     arabicOnly: arabicOnly
   };
 })();
@@ -2109,7 +2276,7 @@ window.OMUI = (function () {
     var plan = S.state.plan;
     var doc = window.OMT ? window.OMT.doc() : null;
     var st = S.stats();
-    var hasKey = !!S.state.ai.key;
+    var hasKey = S.hasKey();
     var h = '';
 
     h += '<div class="om-hero">';
@@ -2565,7 +2732,7 @@ window.OMUI = (function () {
     h += '<div class="om-msg om-msg--ai" style="max-width:100%;margin-left:0">الإجابات من كتابك — وبيقولك رقم الصفحة اللي الكلام فيها. مش هيفتي من برّه الكتاب.' +
       '<div class="om-msg-p">' + ic('book') + 'من كتابك • ' + S.ar(S.pagesMax(S.state.wizard)) + ' صفحة</div></div>';
 
-    if (!st.ai.key) {
+    if (!S.hasKey()) {
       h += '<div class="om-note" style="margin-bottom:12px">' + ic('key') +
         '<span>محتاج مفتاح Gemini مجاني عشان المساعد يشتغل. تقدر تجيبه من Google AI Studio وتحطه في الإعدادات، وهو بيتخزن على جهازك بس.</span></div>' +
         '<button class="om-btn om-btn--sm" data-a="go" data-to="settings" style="margin-bottom:14px">' + ic('gear') + 'افتح الإعدادات</button>';
@@ -2815,17 +2982,35 @@ window.OMUI = (function () {
   }
 
   /* ---------------- settings ---------------- */
+  /* حالة المفتاح بكلامه هو، مش بمربع رمادي */
+  function keyHint() {
+    var st = S.state;
+    var ks = S.keyState();
+    if (ks === 'none') return 'من غير مفتاح: الشرح والملخص والإجابة بالذكاء بيتقفلوا، وباقي التطبيق شغال من كتابك.';
+    if (ks === 'ok') return 'المفتاح شغال ✓ ومحفوظ على جهازك، ومش بيتبعت لأي حد غير Google.';
+    if (ks === 'busy') return 'المفتاح شغال، بس جوجل مشغولة دلوقتي. جرّب تاني بعد شوية.';
+    if (ks === 'bad') {
+      var why = (st.ai.status || {}).why;
+      if (why === 'tier') return 'المفتاح مقبول، بس الموديلات دي مش متاحة على حسابك.';
+      if (why === 'net') return 'مش عارف أوصل لجوجل من الشبكة دي. المفتاح محفوظ، وجرّب تاني لما النت يرجع.';
+      return 'المفتاح مش مقبول. راجع إنك نسخته كامل من AI Studio.';
+    }
+    return 'المفتاح محفوظ على جهازك. دوس "احفظ واختبر المفتاح" وأنا أقولك يشتغل ولا لأ.';
+  }
+
   function vSettings() {
     var st = S.state;
     var h = topbar('الإعدادات', 'كل حاجة بتتخزن على جهازك');
     h += '<div class="om-scroll"><div class="om-inner"><div class="om-set">';
 
     h += '<div class="om-set-sec"><div class="om-set-h">المساعد الذكي</div><div class="om-card">' +
-      '<div class="om-field"><label>مفتاح Gemini</label><input type="password" data-bind="aikey" value="' + esc(st.ai.key) + '" placeholder="AIza…" dir="ltr" style="text-align:left;direction:ltr"></div>' +
-      '<p class="om-hint om-hint--tight">' + (st.ai.key ? 'المفتاح محفوظ على جهازك، ومش بيتبعت لأي حد غير Google.' : 'من غير مفتاح، شاشة الشرح بتقولك إزاي تجيبه بس.') + '</p>' +
-      '<div class="om-pc-btns"><button class="om-btn om-btn--sm" data-a="save-key">احفظ المفتاح</button>' +
-      (st.ai.key ? '<button class="om-btn om-btn--sm om-btn--ghost om-btn--flat" data-a="clear-key">امسحه</button>' : '') +
-      '</div></div></div>';
+      '<div class="om-field"><label>مفتاح Gemini</label><input type="password" data-bind="aikey" value="' + esc(st.ai.key) + '" placeholder="الصق المفتاح هنا" dir="ltr" style="text-align:left;direction:ltr"></div>' +
+      '<p class="om-hint om-hint--tight">' + esc(keyHint()) + '</p>' +
+      '<div class="om-pc-btns"><button class="om-btn om-btn--sm" data-a="save-key">' + (st.ai.checking ? 'بجرب المفتاح…' : 'احفظ واختبر المفتاح') + '</button>' +
+      (S.hasKey() ? '<button class="om-btn om-btn--sm om-btn--ghost om-btn--flat" data-a="clear-key">امسحه</button>' : '') +
+      '</div>' +
+      (S.storageOk() ? '' : '<p class="om-hint om-hint--tight">المتصفح مليان ومش قادر يحفظ كل حاجة. امسح صورة الخريطة أو جرّب كتاب أصغر، ومفتاحك محفوظ بره البيانات دي.</p>') +
+      '</div></div>';
 
     h += '<div class="om-set-sec"><div class="om-set-h">الخلفية</div><div class="om-card">' +
       '<div class="om-wallprev' + (st.ui.wall === 'off' ? ' om-wallprev--off' : '') + '">' +
@@ -2951,8 +3136,13 @@ window.OMUI = (function () {
 
   /* ---------------- shared bits ---------------- */
   function noKeyLine(what) {
-    if (S.state.ai.key) return '';
-    return '<div class="om-keyline">' + ic('key') + '<span>' + esc(what) + ' بالذكاء محتاج مفتاح Gemini. كل اللي تحت بيتحسب من كتابك من غير مفتاح.</span>' +
+    var ks0 = S.keyState();
+    if (ks0 === 'ok' || ks0 === 'unknown') return '';
+    var ks = S.keyState();
+    var msg = (ks === 'bad' || ks === 'busy')
+      ? 'المفتاح اللي في الإعدادات مش شغال دلوقتي، فـ' + esc(what) + ' متوقف. باقي الصفحة شغال عادي.'
+      : esc(what) + ' محتاج مفتاح Gemini — باقي الصفحة شغال عادي.';
+    return '<div class="om-keyline">' + ic('key') + '<span>' + msg + '</span>' +
       '<button class="om-keyline-b" data-a="go" data-to="settings">الإعدادات</button></div>';
   }
   function headPill(back, title, chip) {
@@ -3135,9 +3325,9 @@ window.OMUI = (function () {
     if (err) h += '<div class="om-note om-note--err">' + ic('alert') + '<span>' + esc(err) + '</span></div>';
     if (S.state.ui.pdfScan && !busy) {
       h += '<div class="om-note">' + ic('key') + '<span>الصفحات دي صور، فمفيش نص جوه الملف. ' +
-        (S.state.ai.key ? 'أقدر أقراها بالصور بالذكاء وأستخرج النص.' : 'لو ضفت مفتاح Gemini من الإعدادات أقدر أقراها بالصور، أو صوّر الصفحة بالكاميرا وارفعها.') +
+        (S.hasKey() ? 'أقدر أقراها بالصور وأستخرج النص.' : 'صوّر الصفحة بالكاميرا وارفعها، أو ضيف مفتاح Gemini وأنا أقراها بالصور.') +
         '</span></div>';
-      if (S.state.ai.key) {
+      if (S.hasKey()) {
         h += '<div class="om-gap"></div><button class="om-btn" data-a="pdf-vision">' + ic('spark') + 'اقراها بالصور بالذكاء</button>';
       }
     }
@@ -3169,11 +3359,12 @@ window.OMUI = (function () {
     h += '<div class="om-less-from"><span>بتقرأ من صفحة</span> <b>' + ltr(S.ar(pn)) + '</b></div>';
     h += '<div class="om-less-bar"><div class="om-less-fill" style="width:' + Math.round(((pages.indexOf(pn) + 1) / pages.length) * 100) + '%"></div></div>';
 
-    if (!S.state.ai.key) h += noKeyLine('الشرح بالعربي سطر بسطر');
+    if (!S.hasKey()) h += noKeyLine('الشرح بالعربي سطر بسطر');
 
     h += '<div class="om-pgsec-h">صفحة ' + S.ar(pn) + '</div>';
     if (lines.length) {
-      h += '<div class="om-line-acts"><button class="om-mini" data-a="listen-page" data-v="' + pn + '">' + ic('volume') + 'اسمع الصفحة</button></div>';
+      h += '<div class="om-line-acts">' + ((window.OMSTUDY && OMSTUDY.voiceBar) ? OMSTUDY.voiceBar(pn) : '') + '</div>';
+      if (window.OMSTUDY && OMSTUDY.voiceNote && OMSTUDY.voiceNote()) h += OMSTUDY.voiceNote();
     }
     if (img) {
       h += '<div class="om-pageimg"><img src="' + img + '" alt="صفحة ' + S.ar(pn) + '"></div>';
@@ -3198,12 +3389,12 @@ window.OMUI = (function () {
         '<button class="om-mini' + (on ? ' om-mini--on' : '') + '" data-a="line-save" data-v="' + pn + ':' + i + '">' + ic('star') + (on ? 'محفوظ' : 'احفظ السطر') + '</button>' +
         '</div>' +
         (gl ? '<p class="om-less-ar">' + esc(gl) + '</p>' : termChips(line) +
-          '<p class="om-less-ar om-less-ar--wait"><i>الشرح بالعربي</i><span>هيتكتب هنا أول ما تضيف مفتاح Gemini</span></p>') +
+          '<p class="om-less-ar om-less-ar--wait"><i>الشرح بالعربي</i><span>محتاج مفتاح Gemini — تقدر تقرا الصفحة وتسمعها عادي.</span></p>') +
         '</div>';
     });
 
     if (L.busy) h += '<div class="om-less-b"><span class="om-typing"><i></i><i></i><i></i></span></div>';
-    if (S.state.ai.key && !ai && lines.length) {
+    if (S.hasKey() && !ai && lines.length) {
       h += '<button class="om-btn om-btn--ghost om-btn--sm" data-a="lesson-ai">' + ic('spark') + 'اشرح الصفحة دي بالعربي</button>';
     }
 
@@ -3265,7 +3456,7 @@ window.OMUI = (function () {
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
     h += headPill(1, 'ملخص', S.ar(rows.length) + ' صفحة');
-    if (!S.state.ai.key) h += noKeyLine('الملخص المكتوب');
+    if (!S.hasKey()) h += noKeyLine('الملخص المكتوب');
 
     h += '<div class="om-range">' +
       '<label class="om-range-f"><span>من صفحة</span><input type="number" min="1" max="' + max + '" value="' + st.from + '" data-bind="sumfrom"></label>' +
@@ -3321,7 +3512,7 @@ window.OMUI = (function () {
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
     h += headPill(1, 'حلّ سؤال', set.length ? S.ar(set.length) + ' سؤال' : '');
-    if (!S.state.ai.key) h += noKeyLine('الإجابة بالعربي');
+    if (!S.hasKey()) h += noKeyLine('الإجابة بالعربي');
 
     if (!set.length) {
       h += '<div class="om-hub-empty">' + ic('alert') + '<span>كتابك مفيهوش جمل تعريف كفاية أصنع منها سؤال. الزق نص فيه شرح أكتر.</span></div>';
@@ -3780,7 +3971,7 @@ window.OMUI = (function () {
   /* حالة الشاشة في الذاكرة بس — مش بتتخزن مع بياناته */
   var srs = null;          /* {list, i, flip, right, wrong, mode} */
   var voiceMsg = '';
-  var voiceBusy = false;
+  var voiceOn = false;
   var voiceErr = '';
   var tick = null;
 
@@ -3869,8 +4060,7 @@ window.OMUI = (function () {
     v += '<div class="om-q-card"><span class="om-q-tag">صفحة ' + S.ar(c.page) + '</span>' +
       '<div class="om-q-text">' + ltr(esc(c.t)) + '</div>' +
       (srs.flip ? '<div class="om-srs-back">' + ltr(esc(c.back)) + '</div>' : '') + '</div>';
-    v += '<div class="om-line-acts"><button class="om-mini" data-a="listen-card">' + ic('volume') + 'اسمع الكارت</button></div>';
-    if (voiceBusy) v += '<p class="om-note">بجهز الصوت…</p>';
+    v += '<div class="om-line-acts">' + voiceButtons('اسمع الكارت', 'listen-card') + '</div>';
     if (voiceMsg) v += '<p class="om-note">' + esc(voiceMsg) + '</p>';
     if (voiceErr) v += '<p class="om-note om-note--err">' + esc(voiceErr) + '</p>';
     if (!srs.flip) {
@@ -4026,7 +4216,7 @@ window.OMUI = (function () {
           '<p class="om-res-l">' + ltr(esc(r.line)) + '</p>' +
           '<div class="om-line-acts">' +
           '<button class="om-mini' + (on ? ' om-mini--on' : '') + '" data-a="search-save" data-v="' + r.p + ':' + r.i + '">' + ic('star') + (on ? 'محفوظ' : 'احفظ السطر') + '</button>' +
-          '<button class="om-mini" data-a="listen-page" data-v="' + r.p + '">' + ic('volume') + 'اسمع الصفحة</button>' +
+          voiceButtons('اسمع الصفحة', 'listen-page', r.p) +
           '</div></div>';
       });
     }
@@ -4040,7 +4230,6 @@ window.OMUI = (function () {
           '<div class="om-line-acts"><button class="om-mini" data-a="search-unsave" data-v="' + x.p + ':' + x.line.replace(/:/g, ' ') + '">' + ic('trash') + 'شيله</button></div></div>';
       });
     }
-    if (voiceBusy) h += '<p class="om-note">بجهز الصوت…</p>';
     if (voiceMsg) h += '<p class="om-note">' + esc(voiceMsg) + '</p>';
     if (voiceErr) h += '<p class="om-note om-note--err">' + esc(voiceErr) + '</p>';
     h += '<div class="om-gap-l"></div></div></div>';
@@ -4052,44 +4241,49 @@ window.OMUI = (function () {
     var lines = T.displayLines(pn);
     return lines.join('. ');
   }
-  function listen(text) {
+  function listen(text, forceModel) {
     voiceMsg = ''; voiceErr = '';
-    if (!text) { voiceErr = 'الصفحة دي مفيهاش نص يتقرا.'; toast(voiceErr, true); rr(); return; }
-    var r = R.speak(text);
-    if (r.ok) { voiceMsg = 'شغال بصوت ' + r.voice + ' على جهازك.'; toast(voiceMsg); rr(); return; }
-    if (r.why === 'empty') { voiceErr = 'مفيش نص يتقرا هنا.'; toast(voiceErr, true); rr(); return; }
-    /* مفيش صوت عربي على الجهاز: نقولها له بصراحة، ونستخدم Gemini بس لو فيه مفتاح */
-    var hasKey = !!(S.state.ai.key);
-    voiceErr = 'جهازك مفيهوش صوت عربي مثبت، فمش هعرف أقرا الصفحة بصوت مفهوم.';
-    if (!hasKey) {
-      voiceMsg = 'لو ضفت مفتاح Gemini من الإعدادات، أقدر أقراها بصوت Gemini.';
-      toast(voiceErr + ' ' + voiceMsg, true);
+    if (!text) { voiceErr = 'مفيش نص يتقرا هنا.'; rr(); return; }
+    R.onDone(function () { voiceOn = false; rr(); });
+    R.onFail(function (why) {
+      voiceOn = false;
+      if (why === 'nokey') voiceErr = 'الصوت الأوضح محتاج مفتاح Gemini — باقي الشاشة شغال عادي.';
+      else if (why === 'noplay') voiceErr = 'الصوت مش راضي يتشغل على المتصفح ده.';
+      else voiceErr = 'الصوت مش متاح دلوقتي. جرّب تاني بعد شوية.';
+      try { toast(voiceErr, true); } catch (e) {}
+      rr();
+    });
+    var r = R.speakText(text, { model: !!forceModel });
+    if (!r.ok) {
+      voiceOn = false;
+      /* مفيش صوت ينفع على الجهاز ومفيش مفتاح: سطر واحد وبس */
+      voiceErr = S.hasKey()
+        ? 'الصوت مش متاح دلوقتي. جرّب تاني بعد شوية.'
+        : 'جهازك مفيهوش صوت ينفع يقرا النص ده — لو ضفت مفتاح Gemini هيشتغل بصوت أوضح.';
+      try { toast(voiceErr, true); } catch (e) {}
       rr();
       return;
     }
-    voiceBusy = true;
-    voiceMsg = 'بجرب أقراها بصوت Gemini…';
+    voiceOn = true;
     rr();
-    R.ttsGemini(text).then(function (out) {
-      voiceBusy = false;
-      if (!R.playPcm(out.audio, out.rate)) {
-        voiceErr = 'الصوت رجع من Gemini بس مش عارف أشغله على المتصفح ده.';
-        toast(voiceErr, true);
-        rr();
-        return;
-      }
-      voiceErr = '';
-      voiceMsg = 'شغال بصوت Gemini.';
-      toast(voiceMsg);
-      rr();
-    })['catch'](function (e) {
-      voiceBusy = false;
-      voiceErr = (e && e.message === 'nokey')
-        ? 'محتاج مفتاح Gemini من الإعدادات عشان أقراها بالصوت.'
-        : 'صوت Gemini مش راضي يشتغل دلوقتي (يمكن الموديل مش متاح لحسابك). جرّب تاني بعد شوية.';
-      toast(voiceErr, true);
-      rr();
-    });
+  }
+  function stopVoice() { R.stopSpeak(); voiceOn = false; rr(); }
+  /* نفس أزرار الصوت بتتستخدم في شاشة الشرح (27-hub) */
+  function voiceBar(pn) {
+    if (R.speaking() || voiceOn) return '<button class="om-mini" data-a="listen-stop">' + ic('pause') + 'وقّف الصوت</button>';
+    var h = '<button class="om-mini" data-a="hub-listen" data-v="' + pn + '">' + ic('volume') + 'اسمع الصفحة</button>';
+    if (S.hasKey()) h += '<button class="om-mini" data-a="hub-listen-clear" data-v="' + pn + '">' + ic('spark') + 'صوت أوضح</button>';
+    return h;
+  }
+  function voiceNote() {
+    return voiceErr ? '<p class="om-note om-note--err">' + esc(voiceErr) + '</p>' : '';
+  }
+  function voiceButtons(label, action, val) {
+    if (voiceOn) return '<button class="om-mini" data-a="listen-stop">' + ic('pause') + 'وقّف الصوت</button>';
+    var at = val != null ? ' data-v="' + val + '"' : '';
+    var h = '<button class="om-mini" data-a="' + action + '"' + at + '>' + ic('volume') + label + '</button>';
+    if (S.hasKey()) h += '<button class="om-mini" data-a="listen-clear"' + at + '>' + ic('spark') + 'صوت أوضح</button>';
+    return h;
   }
 
   /* ================= الإجراءات ================= */
@@ -4160,6 +4354,10 @@ window.OMUI = (function () {
         return true;
       }
       case 'listen-page': listen(pageText(+v)); return true;
+      case 'listen-clear': listen(pageText(+v), true); return true;
+      case 'listen-stop': stopVoice(); return true;
+      case 'hub-listen': listen(pageText(+v)); return true;
+      case 'hub-listen-clear': listen(pageText(+v), true); return true;
       case 'listen-card': if (srs && srs.list[srs.i]) listen(String(srs.list[srs.i].t) + '. ' + String(srs.list[srs.i].back)); return true;
       default: return false;
     }
@@ -4182,7 +4380,7 @@ window.OMUI = (function () {
       { id: 'search', ic: 'search', t: 'بحث في الكتاب', d: 'دوّر واحفظ السطور', page: 'search' }
     );
   }
-  window.OMSTUDY = { view: view, act: act, listen: listen };
+  window.OMSTUDY = { view: view, act: act, listen: listen, voiceBar: voiceBar, voiceNote: voiceNote, speaking: function () { return voiceOn || R.speaking(); } };
 })();
 /* أمنية — خريطة ذهنية حقيقية: جذر في النص، فروع حواليه، فروع فرعية،
    سحب وتقريب بإصبعين، كل فرع بيتفتح ويتقفل، وألوان لكل فرع، وتصدير صورة. */
@@ -4792,7 +4990,7 @@ window.OMUI = (function () {
     if (!window.OMP) return;
     var total = (d && d.pages.length) || S.state.ui.scanPages || 0;
     if (!total) { S.state.ui.pdfErr = 'ارفع ملف PDF الأول.'; render(true); return; }
-    if (!S.state.ai.key) {
+    if (!S.hasKey()) {
       S.state.ui.pdfErr = 'محتاج مفتاح Gemini من الإعدادات عشان أقرا الصفحات بالصور. أو صوّر الصفحة بالكاميرا وارفعها.';
       render(true);
       return;
@@ -4992,7 +5190,7 @@ window.OMUI = (function () {
   function aiAsk(text, pages, label) {
     if (S.state.ai.busy) return;
     aiPush({ role: 'me', text: label || text });
-    if (!S.state.ai.key) {
+    if (!S.hasKey()) {
       aiPush({ role: 'err', text: 'محتاج مفتاح Gemini الأول. افتح الإعدادات وحط المفتاح، وبعدها اسألني تاني.' });
       render();
       return;
@@ -5330,13 +5528,24 @@ window.OMUI = (function () {
         });
         U.nav.sheet = { type: 'readpage', data: { n: page } };
         render(true); return;
-      case 'save-key':
+      case 'save-key': {
         var inp = app.querySelector('[data-bind="aikey"]');
-        S.state.ai.key = inp ? inp.value.trim() : S.state.ai.key;
-        S.save();
-        render(true); return;
+        if (inp) S.setKey(inp.value);
+        if (!S.hasKey()) { render(true); return; }
+        /* بنسأل جوجل مرة واحدة صغيرة، والرد هو اللي بيقول للمستخدم مفتاحه شغال ولا لأ */
+        S.state.ai.checking = true; S.save(); render(true);
+        S.checkKey().then(function () { S.state.ai.checking = false; S.save(); render(true); });
+        return;
+      }
+      case 'check-key': {
+        if (!S.hasKey()) { render(true); return; }
+        S.state.ai.checking = true; S.save(); render(true);
+        S.checkKey().then(function () { S.state.ai.checking = false; S.save(); render(true); });
+        return;
+      }
       case 'clear-key':
-        S.state.ai.key = '';
+        S.setKey('');
+        S.state.ai.checking = false;
         S.save(); render(true); return;
       case 'wall-default':
         S.state.ui.wall = 'default';
@@ -5431,7 +5640,7 @@ window.OMUI = (function () {
         var lpn = LA.page || U.planSession().from;
         var lpd = S.pageData(lpn);
         if (!lpd) return;
-        if (!S.state.ai.key) { S.state.ai.key = ''; return; }
+        if (!S.hasKey()) { S.state.ai.key = ''; return; }
         LA.busy = true; S.save(); render(true);
         aiRun('دي سطور صفحة من كتاب محمد. اشرح كل سطر بالعربي المصري في سطر واحد قصير وواضح. ' +
           'رجّع كل سطر في سطر لوحده بالشكل ده بالظبط: ENGLISH ||| الشرح بالعربي. من غير أي كلام زيادة.\n\n' +
@@ -5464,7 +5673,7 @@ window.OMUI = (function () {
         if (!lq) return;
         if (li) li.value = '';
         var LQ = U.lessonState();
-        if (!S.state.ai.key) {
+        if (!S.hasKey()) {
           LQ.qa = (LQ.qa || []).concat([{ q: lq, a: 'محتاج مفتاح Gemini عشان أجاوب على أسئلتك. حطه من الإعدادات.' }]);
           S.save(); render(); return;
         }
@@ -5486,8 +5695,8 @@ window.OMUI = (function () {
         S.save(); render(true); return;
       case 'sum-ai':
         var SA = U.sumState();
-        if (!S.state.ai.key) {
-          SA.err = 'للملخص المكتوب محتاج مفتاح Gemini — حطه من الإعدادات.';
+        if (!S.hasKey()) {
+          SA.err = 'الملخص بالذكاء محتاج مفتاح Gemini — الملخص العادي شغال.';
           S.save(); render(true); return;
         }
         var sPages = S.range(SA.from, SA.to).map(function (n) { return S.pageData(n); }).filter(Boolean);
@@ -5518,7 +5727,7 @@ window.OMUI = (function () {
         S.save(); render(true); return;
       case 'solve-ai':
         var SA2 = U.solveState();
-        if (!S.state.ai.key || !String(SA2.q || '').trim()) return;
+        if (!S.hasKey() || !String(SA2.q || '').trim()) return;
         var qPages = S.relevantPages(SA2.q, 4);
         if (!qPages.length) qPages = S.range(1, Math.min(4, S.pagesMax(S.state.wizard))).map(function (n) { return S.pageData(n); }).filter(Boolean);
         SA2.busy = true; SA2.err = ''; S.save(); render(true);
@@ -5604,7 +5813,7 @@ window.OMUI = (function () {
     else if (bind === 'to') { var mx2 = S.pagesMax(w); w.to = Math.max(1, Math.min(mx2, parseInt(el.value, 10) || 1)); if (w.from > w.to) w.from = w.to; }
     else if (bind === 'start') { w.start = el.value || '18:00'; }
     else if (bind === 'end') { w.end = el.value || '21:00'; }
-    else if (bind === 'aikey') { S.state.ai.key = el.value.trim(); }
+    else if (bind === 'aikey') { S.state.ai.key = S.cleanKey(el.value); S.state.ai.status = null; }
     else if (bind === 'sumfrom') { var sm = U.sumState(); var mx3 = S.pagesMax(S.state.wizard); sm.from = Math.max(1, Math.min(mx3, parseInt(el.value, 10) || 1)); if (sm.to < sm.from) sm.to = sm.from; }
     else if (bind === 'sumto') { var sm2 = U.sumState(); var mx4 = S.pagesMax(S.state.wizard); sm2.to = Math.max(1, Math.min(mx4, parseInt(el.value, 10) || 1)); if (sm2.from > sm2.to) sm2.from = sm2.to; }
     else if (bind === 'solveq') { U.solveState().q = el.value; }
@@ -5671,6 +5880,11 @@ window.OMUI = (function () {
     app.addEventListener('change', onChange);
     app.addEventListener('keydown', onKey);
     if (!ticker) ticker = setInterval(tick, 500);
+    /* مفتاح محفوظ ومش عارفين إذا كان شغال: بنسأل جوجل مرة واحدة صغيرة ونقول له النتيجة */
+    if (S.hasKey() && !S.state.ai.status) {
+      S.state.ai.checking = true;
+      S.checkKey().then(function () { S.state.ai.checking = false; S.save(); render(); });
+    }
     return { render: function () { render(); }, go: go };
   }
 
