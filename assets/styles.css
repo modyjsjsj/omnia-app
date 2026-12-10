@@ -1285,6 +1285,79 @@ select[data-bind] { width: 100%; background: rgba(255,255,255,.06); color: inher
 .om-filebtn { cursor: pointer; -webkit-user-select: none; user-select: none; }
 .om-filebtn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
 label.om-sheet-row { cursor: pointer; }
+
+/* ---------- saved runs (جلساتك) ---------- */
+.om-run { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.om-run-m {
+    flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; text-align: right;
+    background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .07);
+    border-radius: 16px; padding: 11px 13px; color: var(--ink); font-family: inherit;
+}
+.om-run-m b { font-size: 13.5px; font-weight: 700; }
+.om-run-m span { font-size: 11.5px; color: rgba(255, 255, 255, .55); }
+.om-run-m--done { opacity: .6; }
+.om-run-m--done b { text-decoration: line-through; }
+.om-run-d {
+    width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .07);
+    background: rgba(255, 255, 255, .03); color: rgba(255, 255, 255, .6);
+    display: flex; align-items: center; justify-content: center; font-family: inherit;
+}
+.om-run-d svg { width: 17px; height: 17px; }
+.om-run-d--on {
+    width: auto; height: 44px; flex: 0 0 auto; padding: 0 11px; font-size: 11.5px;
+    color: #ff9b9b; border-color: rgba(255, 120, 120, .35); background: rgba(255, 90, 90, .1);
+}
+
+/* ---------- status row + source chips ---------- */
+.om-statusrow {
+    display: flex; justify-content: space-between; align-items: center; margin-top: 14px;
+    padding: 11px 14px; border-radius: 14px;
+    background: rgba(255, 180, 60, .08); border: 1px solid rgba(255, 180, 60, .18);
+}
+.om-statusrow span { font-size: 12px; color: rgba(255, 255, 255, .6); }
+.om-statusrow b { font-size: 13px; color: #ffc766; }
+.om-statusrow--ok { background: rgba(90, 220, 150, .08); border-color: rgba(90, 220, 150, .2); }
+.om-statusrow--ok b { color: #7fe0a8; }
+.om-srcrow {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px;
+    font-size: 11.5px; color: rgba(255, 255, 255, .5);
+}
+.om-srcrow svg { width: 13px; height: 13px; opacity: .7; }
+.om-srcrow i { font-style: normal; }
+.om-srcchip {
+    padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .09); font-size: 11px;
+}
+.om-twobtns { display: flex; gap: 8px; }
+.om-twobtns .om-btn { flex: 1 1 0; }
+
+/* ---------- reader: zoom + region select ---------- */
+.om-zoom-b { display: flex; align-items: center; gap: 8px; margin: 0 2px 8px; }
+.om-zoom-v { font-size: 11.5px; color: rgba(255, 255, 255, .55); min-width: 40px; text-align: center; }
+.om-pageimg--zoom { overflow: auto; position: relative; max-height: 70vh; }
+.om-pageimg--zoom img { width: calc(100% * var(--z, 1)); max-width: none; }
+.om-pageimg--sel { outline: 1px dashed rgba(255, 200, 90, .55); outline-offset: 3px; touch-action: none; }
+.om-marq {
+    position: absolute; border: 1.5px solid #ffc766; background: rgba(255, 199, 102, .16);
+    border-radius: 4px; pointer-events: none; z-index: 2;
+}
+.om-cropcard { margin-top: 12px; }
+.om-cropimg { width: 100%; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .1); display: block; margin-top: 8px; }
+.om-crop-acts { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ---------- print (Export PDF) ---------- */
+.om-print { display: none; }
+@media print {
+    html, body { background: #fff !important; }
+    .om-app { background: #fff !important; }
+    .om-app > *:not(.om-print) { display: none !important; }
+    .om-print { display: block !important; color: #111; padding: 6px 4px; }
+    .om-print h1 { font-size: 18px; margin: 0 0 12px; }
+    .om-print-pre {
+        white-space: pre-wrap; font-size: 12px; line-height: 1.7;
+        direction: ltr; text-align: left; font-family: ui-monospace, Menlo, monospace;
+    }
+}
 /* أمنية — ستايل شاشات: كروت النهاردة، الامتحان، البحث، والخريطة الذهنية */
 
 /* ---------- أرقام وإحصاء ---------- */
@@ -1325,7 +1398,7 @@ label.om-sheet-row { cursor: pointer; }
 .om-rev .om-q-text { margin-bottom: 8px; }
 .om-rev-r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; padding: 4px 0; border-top: 1px dashed var(--line); }
 .om-rev-r span { color: var(--muted); flex: 0 0 auto; }
-.om-rev-r b { direction: ltr; text-align: left; font-weight: 600; color: var(--ink); }
+.om-rev-r b { text-align: left; font-weight: 600; color: var(--ink); unicode-bidi: isolate; }
 
 /* ---------- البحث ---------- */
 .om-search-f { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; padding: 6px 8px 6px 12px; }
