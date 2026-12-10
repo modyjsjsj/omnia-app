@@ -1,4 +1,4 @@
-window.__OMNIA_VER='25';
+window.__OMNIA_VER='26';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -2362,7 +2362,9 @@ window.OMUI = (function () {
     volume: '<path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M15 9V6.4A2.4 2.4 0 0 0 12.6 4H6.4A2.4 2.4 0 0 0 4 6.4v6.2A2.4 2.4 0 0 0 6.4 15H9"/>',
     crop: '<path d="M6 3v13a2 2 0 0 0 2 2h13"/><path d="M3 6h13a2 2 0 0 1 2 2v13"/>',
-    download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4.5 20h15"/>'
+    download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4.5 20h15"/>',
+    collapse: '<path d="M7 14l5-5 5 5"/><path d="M7 19h10"/>',
+    expand: '<path d="M7 10l5 5 5-5"/><path d="M7 5h10"/>'
   };
   function ic(name, cls) {
     var d = P[name] || P.spark;
@@ -2928,14 +2930,14 @@ window.OMHOME = function (S, T, helpers) {
 
     /* موادي */
     h += '<div class="om-sec"><b>موادي</b>' +
-      '<button class="om-sec-a" data-a="go" data-to="import">' + (doc ? 'عرض كل المواد' : 'أضف مادة') + '</button></div>';
+      '<button class="om-sec-a" data-a="go" data-to="subjects">' + (doc ? 'عرض كل المواد' : 'أضف مادة') + '</button></div>';
     if (!doc) {
       h += '<button class="om-subj om-subj--empty" data-a="go" data-to="import">' +
         '<span class="om-subj-i">' + ic('plus') + '</span>' +
         '<span class="om-subj-t"><b>لسه مفيش مادة</b><span>أضف موادك الدراسية وارفع أول PDF عشان أمنية يبدأ يشرح ويلخص ويختبرك.</span></span>' +
         '<span class="om-pick-c">' + ic('chev') + '</span></button>';
     } else {
-      h += '<button class="om-subj" data-a="go" data-to="hub">' +
+      h += '<button class="om-subj" data-a="go" data-to="subject">' +
         '<span class="om-subj-i">' + ic('book') + '</span>' +
         '<span class="om-subj-t"><b>' + ltr(esc(doc.name)) + '</b>' +
         '<span>' + (pageCount === 2 ? 'صفحتان' : ltr(S.ar(pageCount) + ' صفحة')) + ' · تم تجهيز الكتاب للشات</span></span>' +
@@ -3802,6 +3804,364 @@ window.OMEXP_PROMPT = (function () {
   U.weakTab = function (v) { if (v !== undefined) weakTab = v; return weakTab; };
   U.clock = clock;
 })();
+/* أمنية — book screen (موادي + المادة) والقارئ.
+   الكلام هنا منقول حرفيًا من المرجع (screens/subjects-ar.md, subject-detail-ar.md,
+   book-reader-ar.md, reader-tutor-menu-ar.md). */
+(function () {
+  'use strict';
+  var S = window.OMS;
+  var T = window.OMT;
+  var U = window.OMUI;
+  var ic = U.ic, esc = U.esc, ltr = U.ltr;
+
+  function rr() { if (window.Omnia) window.Omnia.render(); }
+  function docName() { var d = T.doc(); return d ? String(d.name || '') : ''; }
+  function subjName() { return docName().replace(/\.pdf$/i, ''); }
+  function pagesWord(n) {
+    if (n === 1) return 'صفحة واحدة';
+    if (n === 2) return 'صفحتان';
+    return S.ar(n) + ' صفحات';
+  }
+  function studiedSet() {
+    var seen = {};
+    Object.keys(S.state.marks || {}).forEach(function (k) { seen[k] = 1; });
+    Object.keys(S.state.learned || {}).forEach(function (k) { seen[k] = 1; });
+    return seen;
+  }
+  function studiedCount() { return Object.keys(studiedSet()).length; }
+  function studiedPct() {
+    var n = T.pageCount();
+    return n ? Math.round((studiedCount() / n) * 100) : 0;
+  }
+
+  /* ---------------- reader state ---------------- */
+  function rd() {
+    var ui = S.state.ui;
+    if (!ui.rd) ui.rd = { page: 1, zoom: 100, col: 0 };
+    if (!ui.rd.page) ui.rd.page = 1;
+    if (!ui.rd.zoom) ui.rd.zoom = 100;
+    return ui.rd;
+  }
+  function rdPage() {
+    var r = rd();
+    var max = Math.max(1, T.pageCount());
+    if (r.page > max) r.page = max;
+    if (r.page < 1) r.page = 1;
+    return r.page;
+  }
+
+  /* صور الصفحات في القارئ بحجم أكبر من شاشة الشرح، عشان التكبير */
+  var IMG = {}, LOADING = {};
+  function rdImg(n) {
+    if (!T.fromPdf() || !window.OMP) return '';
+    if (IMG[n]) return IMG[n];
+    if (!LOADING[n]) {
+      LOADING[n] = 1;
+      window.OMP.pageImage(n, 1400).then(function (url) {
+        IMG[n] = url; delete LOADING[n]; rr();
+      })['catch'](function () { delete LOADING[n]; });
+    }
+    return '';
+  }
+
+  /* ---------------- صوت المعلّم المباشر (أسماء المرجع نفسها) ---------------- */
+  var VOICES = ['Tina', 'Cindy', 'Liora Mira', 'Raymond', 'Zane', 'Katerina', 'Ryan', 'Mia', 'Cici',
+    'Theo Calm', 'Serena', 'Maia', 'Evan', 'Qiao', 'Momo', 'Wil', 'Angel', 'Li Cassian', 'Joyner',
+    'Gold', 'Jennifer', 'Aiden', 'Mione', 'Sunny', 'Dylan', 'Eric', 'Peter', 'Joseph Chen', 'Marcus',
+    'Li', 'Rocky', 'Kiki', 'Sohee', 'Eliška', 'Alek', 'Arda', 'Dolce', 'Lenn', 'Ono Anna', 'Sonrisa',
+    'Bodega', 'Andre', 'Radio Gol', 'Rizky', 'Roya', 'Hana', 'Jakub', 'Griet', 'Marina', 'Siiri',
+    'Ingrid', 'Sigga', 'Bea', 'Chloe', 'Emilien', 'longanlingxin'];
+
+  /* ================= موادي ================= */
+  function vSubjects() {
+    var d = T.doc();
+    var q = String(S.state.ui.subjQ || '').trim().toLowerCase();
+    var name = subjName();
+    var shown = !q || name.toLowerCase().indexOf(q) >= 0;
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += '<div class="om-less-top">' +
+      '<button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button>' +
+      '<div class="om-less-pill"><b>موادي</b><span>كل موادك وكتبك في مكان واحد</span></div>' +
+      '<button class="om-round om-round--gold" data-a="go" data-to="import" aria-label="إضافة مادة">' + ic('plus') + '</button>' +
+      '</div>';
+
+    h += '<div class="om-subj-search">' + ic('search') +
+      '<input id="om-subj-q" type="search" data-bind="subjq" placeholder="ابحث عن مادة أو كتاب" aria-label="ابحث عن مادة أو كتاب" value="' + esc(S.state.ui.subjQ || '') + '">' +
+      '</div>';
+
+    if (!d) {
+      h += '<div class="om-hub-empty">' + ic('book') + '<span>لسه مفيش مواد. أول كتاب ترفعه بيبقى مادة، وبعدها بتفتح منها الشرح والكويز والبطاقات.</span></div>';
+      h += '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">' + ic('plus') + 'ارفع كتاب</button>';
+    } else if (!shown) {
+      h += '<div class="om-hub-empty">' + ic('search') + '<span>مفيش مادة بالاسم ده.</span></div>';
+    } else {
+      h += '<button class="om-subj" data-a="go" data-to="subject" data-name="' + esc(name) + '">' +
+        '<div class="om-subj-t"><b>' + ltr(esc(name)) + '</b><span>دكتور غير معروف</span></div>' +
+        '<div class="om-subj-p"><div class="om-subj-bar"><div style="width:' + studiedPct() + '%"></div></div>' +
+        '<span>' + ltr(S.ar(studiedPct()) + '%') + '</span></div>' +
+        '<div class="om-subj-l">تقدم المادة</div>' +
+        '</button>';
+      if (S.state.ui.subjDel) {
+        h += '<div class="om-confirm"><p>سيتم حذف \'' + esc(name) + '\' وجميع كتبها بشكل دائم.</p>' +
+          '<div class="om-confirm-b"><button class="om-btn om-btn--sm om-btn--danger" data-a="subj-del-yes">امسح المادة</button>' +
+          '<button class="om-btn om-btn--sm om-btn--ghost" data-a="subj-del-no">رجوع</button></div></div>';
+      } else {
+        h += '<button class="om-subj-del" data-a="subj-del" aria-label="سيتم حذف \'' + esc(name) + '\' وجميع كتبها بشكل دائم.">' + ic('trash') + '</button>';
+      }
+    }
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ================= المادة (كتب المادة) ================= */
+  function vSubject() {
+    var d = T.doc();
+    var name = subjName();
+    var n = T.pageCount();
+    var pct = studiedPct();
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner om-less">';
+    h += '<div class="om-less-top">' +
+      '<button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button>' +
+      '<div class="om-less-pill"><b>' + ltr(esc(name || 'مادة')) + '</b><span>الكتب والتقدم داخل هذه المادة.</span></div>' +
+      '</div>';
+
+    if (!d) {
+      h += '<div class="om-hub-empty">' + ic('book') + '<span>المادة دي لسه مفيهاش كتاب. ارفع PDF أو الزق نص، وبعدها بتشتغل الموديولات.</span></div>';
+      h += '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">' + ic('plus') + 'رفع كتاب</button>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    h += '<div class="om-subj-meta">كتاب واحد · تاريخ الامتحان: غير معروف</div>';
+    h += '<div class="om-subj-hero">' +
+      '<div class="om-subj-big">' + ltr(S.ar(pct) + '%') + '</div>' +
+      '<div class="om-subj-big-l">تقدم المادة</div>' +
+      '<div class="om-subj-hero-bar"><div style="width:' + pct + '%"></div></div>' +
+      '</div>';
+    h += '<button class="om-btn om-btn--ghost om-btn--sm" data-a="go" data-to="import">' + ic('plus') + 'رفع كتاب</button>';
+
+    h += '<div class="om-hub-sec">كتب المادة</div>';
+    h += '<div class="om-bookrow">' +
+      '<div class="om-bookrow-t"><b>' + ltr(esc(docName())) + '</b>' +
+      '<span>' + esc(pagesWord(n)) + ' · تم تجهيز الكتاب للشات</span></div>' +
+      '<button class="om-bookrow-x" data-a="subj-del" aria-label="حذف">حذف</button>' +
+      '</div>';
+
+    h += '<div class="om-hub-sec">دراستك للكتاب</div>';
+    h += '<div class="om-studied"><div class="om-studied-t">' +
+      ltr(S.ar(studiedCount()) + '/' + S.ar(n)) + ' صفحة تمت دراستها</div>' +
+      '<div class="om-subj-bar"><div style="width:' + pct + '%"></div></div>' +
+      '<div class="om-studied-p">' + ltr(S.ar(pct) + '%') + '</div></div>';
+
+    h += '<div class="om-gap"></div>';
+    h += '<div class="om-twobtn">' +
+      '<button class="om-btn om-btn--ghost" data-a="go" data-to="hub">' + ic('spark') + 'افتح شات الكتاب</button>' +
+      '<button class="om-btn" data-a="rd-open">' + ic('book') + 'فتح الكتاب</button>' +
+      '</div>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ================= القارئ ================= */
+  function vReader() {
+    if (!T.doc()) {
+      return '<div class="om-scroll"><div class="om-inner om-less">' +
+        '<div class="om-less-top"><button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button>' +
+        '<div class="om-less-pill"><b>محتاج كتابك الأول</b><span>القارئ بيفتح على صفحاتك</span></div></div>' +
+        '<div class="om-hub-empty">' + ic('book') + '<span>ارفع PDF أو الزق نص، وبعدها الكتاب بيتفتح هنا صفحة صفحة.</span></div>' +
+        '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">' + ic('plus') + 'ارفع كتابك</button>' +
+        '<div class="om-gap-l"></div></div></div>';
+    }
+    var r = rd();
+    var n = rdPage();
+    var total = Math.max(1, T.pageCount());
+    var z = r.zoom;
+    var img = rdImg(n);
+    var lines = T.displayLines(n);
+    var col = r.col ? ' om-rd--col' : '';
+
+    var h = '<div class="om-rd' + col + '">';
+
+    /* الشريط العلوي: رجوع، اسم الكتاب، 1 / 2، الصفحة السابقة/التالية */
+    h += '<div class="om-rd-bar">' +
+      '<button class="om-round" data-a="back" aria-label="رجوع">' + ic('back') + '</button>' +
+      '<div class="om-rd-id"><b>' + ltr(esc(docName())) + '</b>' +
+      '<span>' + ltr(S.ar(n) + ' / ' + S.ar(total)) + '</span></div>' +
+      '<div class="om-rd-nav">' +
+      '<button class="om-round om-rd-pg" data-a="rd-next"' + (n >= total ? ' disabled' : '') + ' aria-label="الصفحة التالية">' + ic('chev') + '</button>' +
+      '<button class="om-round om-rd-pg" data-a="rd-prev"' + (n <= 1 ? ' disabled' : '') + ' aria-label="الصفحة السابقة">' + ic('chev', 'om-flip') + '</button>' +
+      '</div>' +
+      '<button class="om-round om-rd-col" data-a="rd-col" aria-label="' + (r.col ? 'افتح الشريط العلوي' : 'طي الشريط العلوي') + '">' + ic(r.col ? 'expand' : 'collapse') + '</button>' +
+      '</div>';
+
+    /* التكبير + وضع التحديد */
+    h += '<div class="om-rd-zoom">' +
+      '<button data-a="rd-zout"' + (z <= 60 ? ' disabled' : '') + ' aria-label="تصغير">' + ic('minus') + '</button>' +
+      '<span>' + ltr(z + '%') + '</span>' +
+      '<button data-a="rd-zin"' + (z >= 240 ? ' disabled' : '') + ' aria-label="تكبير">' + ic('plus') + '</button>' +
+      '<button class="om-rd-crop' + (S.state.ui.pregion ? ' om-rd-crop--on' : '') + '" data-a="region-toggle" aria-label="ارسم جزء على الصفحة">' + ic('crop') + '</button>' +
+      '</div>';
+
+    /* الصفحة */
+    h += '<div class="om-rd-stage">';
+    if (img) {
+      h += '<div class="om-rd-paper" id="om-zoomwrap" style="--z:' + (z / 100) + '">' +
+        '<img id="om-zoomimg" src="' + img + '" alt="صفحة ' + S.ar(n) + '" draggable="false">' +
+        '<div class="om-marq" id="om-marq" hidden></div>' +
+        '</div>';
+    } else if (T.fromPdf()) {
+      h += '<div class="om-rd-paper om-rd-paper--wait"><span class="om-typing"><i></i><i></i><i></i></span></div>';
+    } else if (lines.length) {
+      h += '<div class="om-rd-paper om-rd-paper--text" id="om-zoomwrap" style="--z:' + (z / 100) + '">' +
+        '<div class="om-rd-txt">' + lines.map(function (l) {
+          return '<p>' + ltr(esc(l)) + '</p>';
+        }).join('') + '</div>' +
+        '<div class="om-marq" id="om-marq" hidden></div>' +
+        '</div>';
+    } else {
+      h += '<div class="om-rd-paper om-rd-paper--empty">الصفحة دي مفيهاش نص مقروء.</div>';
+    }
+    h += '</div>';
+
+    /* الجزء المحدد */
+    if (S.state.ui.pcrop) {
+      h += '<div class="om-rd-crop-c">' +
+        '<div class="om-rd-crop-h">الجزء اللي اخترته</div>' +
+        '<img src="' + S.state.ui.pcrop + '" alt="الجزء المحدد من الصفحة">' +
+        (S.state.ui.parbusy ? '<p class="om-typing"><i></i><i></i><i></i></p>'
+          : (S.state.ui.parr ? '<p class="om-less-ar">' + esc(S.state.ui.parr) + '</p>' : '')) +
+        '<div class="om-crop-acts">' +
+        (S.hasKey() ? '<button class="om-btn om-btn--sm" data-a="region-ask">' + ic('spark') + 'اسأل عن الجزء ده</button>' : '') +
+        '<button class="om-btn om-btn--sm om-btn--ghost" data-a="region-clear">امسح التحديد</button></div>' +
+        (S.hasKey() ? '' : '<p class="om-hint om-hint--tight">السؤال عن جزء محدد محتاج مفتاح Gemini، والتحديد نفسه شغال من غيره.</p>') +
+        '</div>';
+    }
+
+    /* زر المعلّم المباشر */
+    h += '<button class="om-rd-fab" data-a="tutor-open" aria-label="فتح خيارات المعلّم المباشر">' + ic('spark') + '</button>';
+    h += '</div>';
+
+    if (S.state.ui.rdTutor) h += tutorSheet();
+    return h;
+  }
+
+  /* ================= خيارات المعلّم المباشر ================= */
+  function tutorSheet() {
+    var n = rdPage();
+    var voice = (S.state.ai && S.state.ai.tutorVoice) || 'Tina';
+    var ok = !!S.state.ai && !!S.state.ai.tutorAgree;
+    var h = '<div class="om-sheetwrap" data-a="tutor-close"><div class="om-sheet om-tut" data-a="sheet-stop">' +
+      '<div class="om-sheet-g"></div>' +
+      '<button class="om-tut-x" data-a="tutor-close" aria-label="إغلاق خيارات المعلّم المباشر">' + ic('close') + '</button>' +
+      '<div class="om-tut-k">المعلّم المباشر</div>' +
+      '<div class="om-tut-t">نذاكر سوا</div>' +
+      '<div class="om-tut-s">' + ltr(esc(docName())) + ' · ص ' + ltr(S.ar(n)) + '</div>' +
+
+      '<div class="om-tut-row">' +
+      '<span class="om-tut-i">' + ic('book') + '</span>' +
+      '<div class="om-tut-rowt"><b>الصفحة الحالية</b><span>سيستخدم المعلّم الصفحة الظاهرة كسياق.</span></div>' +
+      '<span class="om-tut-ok">' + ic('check') + '</span>' +
+      '</div>' +
+
+      '<div class="om-tut-row">' +
+      '<span class="om-tut-i">' + ic('volume') + '</span>' +
+      '<div class="om-tut-rowt"><b>الصوت</b><span>' + esc(voice) + '</span></div>' +
+      '</div>' +
+      '<div class="om-tut-voices">' + VOICES.map(function (v) {
+        return '<button class="om-tut-v' + (v === voice ? ' om-tut-v--on' : '') + '" data-a="tutor-voice" data-v="' + esc(v) + '">' + esc(v) + '</button>';
+      }).join('') + '</div>' +
+
+      '<p class="om-tut-note">المعلّم المباشر بيستخدم رصيد ذكاء اصطناعي واحد لكل دقيقة تبدأ، مع التقريب لأعلى، وبحد أقصى 15 دقيقة للجلسة. موافقة التسجيل مش بتغيّر الخصم.</p>' +
+
+      '<label class="om-tut-chk"><input type="checkbox" data-bind="tutoragree"' + (ok ? ' checked' : '') + '>' +
+      '<span>موافق تحفظ صوت المعلّم والنصّين لجلسة المذاكرة دي.</span></label>' +
+
+      '<button class="om-btn om-tut-start" data-a="tutor-start">' + ic('volume') + 'ابدأ المعلّم المباشر</button>' +
+      '<button class="om-tut-saved" data-a="tutor-saved">' + ic('star') + 'المقاطع المحفوظة</button>' +
+
+      (S.state.ui.tutorMsg ? '<p class="om-tut-msg">' + esc(S.state.ui.tutorMsg) + '</p>' +
+        '<button class="om-btn om-btn--sm om-btn--ghost" data-a="go" data-to="lesson">' + ic('bulb') + 'افتح الشرح المكتوب</button>' : '') +
+      '</div></div>';
+    return h;
+  }
+
+  /* ================= actions ================= */
+  function setPage(n) {
+    var r = rd();
+    var max = Math.max(1, T.pageCount());
+    r.page = Math.max(1, Math.min(max, n));
+    S.save();
+    rr();
+  }
+
+  function act(name, v, el) {
+    switch (name) {
+      case 'rd-open':
+        rd().page = rdPage();
+        S.state.ui.rdTutor = 0;
+        S.save();
+        if (window.Omnia) window.Omnia.go('reader');
+        return true;
+      case 'rd-prev': setPage(rdPage() - 1); return true;
+      case 'rd-next': setPage(rdPage() + 1); return true;
+      case 'rd-zin': rd().zoom = Math.min(240, rd().zoom + 20); S.save(); rr(); return true;
+      case 'rd-zout': rd().zoom = Math.max(60, rd().zoom - 20); S.save(); rr(); return true;
+      case 'rd-col': rd().col = rd().col ? 0 : 1; S.save(); rr(); return true;
+
+      case 'subj-del':
+        S.state.ui.subjDel = 1;
+        S.save(); rr(); return true;
+      case 'subj-del-no':
+        S.state.ui.subjDel = 0;
+        S.save(); rr(); return true;
+      case 'subj-del-yes':
+        S.state.ui.subjDel = 0;
+        S.state.doc = null;
+        S.state.marks = {};
+        S.state.learned = {};
+        S.state.answers = {};
+        S.save();
+        if (window.OMP && window.OMP.forget) { try { window.OMP.forget(); } catch (e) {} }
+        if (window.Omnia) window.Omnia.go('subjects');
+        return true;
+
+      case 'tutor-open':
+        S.state.ui.rdTutor = 1;
+        S.state.ui.tutorMsg = '';
+        S.save(); rr(); return true;
+      case 'tutor-close':
+        S.state.ui.rdTutor = 0;
+        S.state.ui.tutorMsg = '';
+        S.save(); rr(); return true;
+      case 'tutor-voice':
+        if (!S.state.ai) S.state.ai = {};
+        S.state.ai.tutorVoice = v || '';
+        S.save(); rr(); return true;
+      case 'tutor-start':
+        /* الجلسة الصوتية المباشرة لسه مش مبنية: بنقولها بالعربي بدل ما نعمل حاجة شكلها شغالة */
+        S.state.ui.tutorMsg = 'المعلّم المباشر محتاج اتصال صوتي مباشر، وده لسه مش مبني في النسخة دي. الشرح المكتوب من الصفحة شغال عادي.';
+        S.save(); rr(); return true;
+      case 'tutor-saved':
+        S.state.ui.tutorMsg = 'مفيش مقاطع محفوظة لسه — المقاطع بتتحفظ لما تخلص جلسة معلّم مباشر.';
+        S.save(); rr(); return true;
+    }
+    return false;
+  }
+
+  function view(p) {
+    if (p === 'reader') return vReader();
+    if (p === 'subjects') return vSubjects();
+    if (p === 'subject') return vSubject();
+    return null;
+  }
+
+  window.OMBOOK = { view: view, act: act };
+  U.reader = vReader;
+  U.subjects = vSubjects;
+  U.subject = vSubject;
+})();
 /* أمنية — AI workspace: hub, import, lesson, summary, quiz, solve, flashcards, mind map, weak points */
 (function () {
   'use strict';
@@ -3943,7 +4303,7 @@ window.OMEXP_PROMPT = (function () {
         '<div class="om-bookcard-b"><div class="om-bookcard-bar"><div style="width:' + pctStudied + '%"></div></div></div>' +
         '<div class="om-bookcard-a">' +
         '<button class="om-btn om-btn--sm om-btn--ghost" data-a="go" data-to="import">' + ic('plus') + 'إضافة ملزمة</button>' +
-        '<button class="om-btn om-btn--sm" data-a="go" data-to="lesson">' + ic('book') + 'عرض الكتاب</button>' +
+        '<button class="om-btn om-btn--sm" data-a="rd-open">' + ic('book') + 'عرض الكتاب</button>' +
         '</div></div>';
     }
 
@@ -5811,6 +6171,7 @@ window.OMEXP_PROMPT = (function () {
   /* ---------------- render ---------------- */
   function currentView() {
     var p = U.nav.page;
+    if (window.OMBOOK) { var bv = window.OMBOOK.view(p); if (bv) return bv; }
     if (window.OMSTUDY) { var extra = window.OMSTUDY.view(p); if (extra) return extra; }
     if (p === 'wizard') return U.wizard();
     if (p === 'plan') return U.plan();
@@ -6297,6 +6658,7 @@ window.OMEXP_PROMPT = (function () {
   /* ---------------- actions ---------------- */
   function act(name, v, el) {
     var w = S.state.wizard;
+    if (window.OMBOOK && window.OMBOOK.act(name, v, el)) return;
     if (window.OMSTUDY && window.OMSTUDY.act(name, v, el)) return;
 
     switch (name) {
@@ -6987,6 +7349,16 @@ window.OMEXP_PROMPT = (function () {
     else if (bind === 'end') { w.end = el.value || '21:00'; }
     else if (bind === 'aikey') { S.state.ai.key = S.cleanKey(el.value); S.state.ai.status = null; }
     else if (bind === 'aivoice') { S.state.ai.voice = el.value || ''; }
+    else if (bind === 'tutoragree') { if (!S.state.ai) S.state.ai = {}; S.state.ai.tutorAgree = !!el.checked; S.save(); }
+    else if (bind === 'subjq') {
+      /* الفلترة من غير إعادة رسم، عشان المؤشر ما يطيرش من خانة البحث */
+      S.state.ui.subjQ = el.value;
+      var qq = String(el.value || '').trim().toLowerCase();
+      Array.prototype.forEach.call(app.querySelectorAll('.om-subj[data-name]'), function (c) {
+        var nm = String(c.getAttribute('data-name') || '').toLowerCase();
+        c.hidden = !!qq && nm.indexOf(qq) < 0;
+      });
+    }
     else if (bind === 'sumfrom') { var sm = U.sumState(); var mx3 = S.pagesMax(S.state.wizard); sm.from = Math.max(1, Math.min(mx3, parseInt(el.value, 10) || 1)); if (sm.to < sm.from) sm.to = sm.from; }
     else if (bind === 'sumto') { var sm2 = U.sumState(); var mx4 = S.pagesMax(S.state.wizard); sm2.to = Math.max(1, Math.min(mx4, parseInt(el.value, 10) || 1)); if (sm2.from > sm2.to) sm2.from = sm2.to; }
     else if (bind === 'solveq') { U.solveState().q = el.value; }
