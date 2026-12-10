@@ -1254,3 +1254,14 @@
 .om-jump { bottom: 168px; }
 .om-stephead .om-stepbtn { width: 100%; text-align: right; }
 .om-jump { bottom: 218px; }
+
+/* the one file input: clipped, not display:none, so a phone opens its picker from a label */
+.om-filehide {
+    position: fixed; left: 0; top: 0;
+    width: 1px; height: 1px;
+    opacity: 0; overflow: hidden;
+    pointer-events: none;
+}
+.om-filebtn { cursor: pointer; -webkit-user-select: none; user-select: none; }
+.om-filebtn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+label.om-sheet-row { cursor: pointer; }

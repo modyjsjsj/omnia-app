@@ -1562,10 +1562,9 @@ window.OMUI = (function () {
         : esc(b.subject) + ' · ' + S.ar(b.pages) + ' صفحة') + '</span></span>' +
       '<span class="om-pick-c">' + ic('chev') + '</span></button></div>' +
       '<div class="om-pc-btns" style="margin-top:10px">' +
-      '<button class="om-btn om-btn--sm om-btn--ghost" data-a="book-upload"' + (busy ? ' disabled' : '') + '>' + ic('plus') + (busy ? 'بقرأ الملف…' : 'ارفع كتابك PDF') + '</button>' +
+      '<label class="om-btn om-btn--sm om-btn--ghost om-filebtn" for="om-bookfile"' + (busy ? ' aria-disabled="true"' : '') + '>' + ic('plus') + (busy ? 'بقرأ الملف…' : 'ارفع كتابك PDF') + '</label>' +
       (b.kind === 'pdf' ? '<button class="om-btn om-btn--sm om-btn--ghost om-btn--flat" data-a="book-clear">شيل الملف</button>' : '') +
       '</div>' +
-      '<input type="file" accept="application/pdf,.pdf" id="om-bookfile" class="om-hidden">' +
       (S.state.ui.pdfErr
         ? '<p class="om-hint om-hint--tight" style="color:var(--red)">' + esc(S.state.ui.pdfErr) + '</p>'
         : '<p class="om-hint om-hint--tight">الملف بيتقرأ على جهازك بس — مفيش حاجة بتترفع على أي سيرفر.</p>') +
@@ -2184,7 +2183,7 @@ window.OMUI = (function () {
     if (sh.type === 'book') {
       var cur = S.bookInfo(S.state.wizard);
       inner = '<h3>المادة والكتاب</h3><p>' + (cur.kind === 'pdf' ? 'شغال على الملف اللي رفعته.' : 'الفصل اللي عندك دلوقتي في أمنية.') + '</p>';
-      inner += '<button class="om-sheet-row" data-a="book-upload"><b>ارفع كتابك PDF<br><span style="font-weight:500">من جهازك، وبيتقرأ أوفلاين</span></b>' + ic('plus') + '</button>';
+      inner += '<label class="om-sheet-row" for="om-bookfile"><b>ارفع كتابك PDF<br><span style="font-weight:500">من جهازك، وبيتقرأ أوفلاين</span></b>' + ic('plus') + '</label>';
       S.BOOKS.forEach(function (b) {
         var on = S.state.wizard.bookSrc !== 'pdf' && S.state.wizard.book === b.id;
         inner += '<button class="om-sheet-row' + (on ? ' om-sheet-row--on' : '') + '" data-a="set-book" data-v="' + b.id + '">' +
@@ -2418,9 +2417,8 @@ window.OMUI = (function () {
     h += '<div class="om-card" style="padding:16px">';
     h += '<div class="om-card-t">' + ic('plus') + 'ارفع PDF</div>';
     h += '<p class="om-hint" style="margin-top:4px">بيتقرأ على جهازك، وبيعمل صفحة صفحة بصورتها ونصها.</p>';
-    h += '<div style="margin-top:12px"><button class="om-btn om-btn--sm" data-a="book-upload"' + (busy ? ' disabled' : '') + '>' +
-      ic('plus') + (busy ? 'بقرأ الملف…' : 'اختار ملف PDF') + '</button></div>';
-    h += '<input type="file" accept="application/pdf,.pdf" id="om-bookfile" class="om-hidden">';
+    h += '<div style="margin-top:12px"><label class="om-btn om-btn--sm om-filebtn" for="om-bookfile"' + (busy ? ' aria-disabled="true"' : '') + '>' +
+      ic('plus') + (busy ? 'بقرأ الملف…' : 'اختار ملف PDF') + '</label></div>';
     h += '</div>';
 
     h += '<div class="om-card" style="padding:16px">';
@@ -3106,11 +3104,18 @@ window.OMUI = (function () {
     var sc = keepScroll && app.querySelector('.om-scroll');
     var pos = sc ? sc.scrollTop : 0;
     var sheet = U.sheet();
-    app.innerHTML = currentView() + sheet;
+    app.innerHTML = currentView() + sheet + fileInput();
     if (pos) {
       var ns = app.querySelector('.om-scroll');
       if (ns) ns.scrollTop = pos;
     }
+  }
+
+  /* one file input for the whole app, always in the DOM:
+     a label can point at it from any screen, and it is clipped rather than display:none,
+     which is the shape iOS Safari will open a picker from */
+  function fileInput() {
+    return '<input type="file" accept="application/pdf,.pdf,application/x-pdf" id="om-bookfile" class="om-filehide" aria-label="اختار ملف PDF">';
   }
 
   function go(page, opts) {
@@ -3948,7 +3953,10 @@ window.OMUI = (function () {
       return;
     }
     if (el.id === 'om-bookfile') {
-      uploadBook(el.files && el.files[0]);
+      var picked = el.files && el.files[0];
+      el.value = '';
+      U.nav.sheet = null;
+      uploadBook(picked);
       return;
     }
     if (el.id === 'om-wallfile') {
