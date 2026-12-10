@@ -2344,3 +2344,37 @@ label.om-sheet-row { cursor: pointer; }
 .om-pl-pickrow.is-off { opacity: .55; }
 .om-pl-pickrow b { flex: 1 1 auto; font-size: 13.5px; }
 .om-timer-pct { text-align: center; margin-top: -6px; font-size: 12px; color: var(--muted); }
+
+/* ============ الإعدادات وحسابي ============ */
+.om-set-h2 { margin: 20px 2px 8px; font-size: 12.5px; color: var(--muted); }
+.om-set-card { padding: 6px 14px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); }
+.om-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.om-set-card > .om-set-row:last-child { border-bottom: 0; }
+.om-set-row b { display: block; font-size: 13px; }
+.om-set-row span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.om-set-sw { width: 42px; height: 24px; flex: 0 0 auto; border-radius: 99px; background: rgba(255,255,255,.12); position: relative; transition: background .2s; }
+.om-set-sw i { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: inset-inline-start .2s; }
+.om-set-sw.is-on { background: var(--gold); }
+.om-set-sw.is-on i { inset-inline-start: 21px; }
+.om-set-note { margin: 10px 0; font-size: 11px; color: var(--muted); line-height: 1.6; }
+.om-set-chips { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.om-set-chips--wrap { max-height: 168px; overflow: auto; }
+.om-set-chip { padding: 8px 12px; border-radius: 99px; font-size: 11.5px; background: var(--card-2); border: 1px solid var(--line); color: var(--ink-2); }
+.om-set-chip.is-on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); font-weight: 600; }
+.om-set-link { font-size: 11.5px; color: var(--gold); background: var(--gold-soft); padding: 6px 11px; border-radius: 99px; }
+.om-set-linkrow { display: flex; align-items: center; gap: 9px; width: 100%; padding: 13px 0; border-bottom: 1px solid var(--line); text-align: start; color: var(--ink); }
+.om-set-card > .om-set-linkrow:last-child { border-bottom: 0; }
+.om-set-linkrow span { flex: 1 1 auto; font-size: 12.5px; }
+.om-set-linkrow svg { width: 15px; height: 15px; color: var(--muted); }
+.om-set-linkrow svg:first-child { color: var(--gold-2); }
+.om-pf-head { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 16px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); }
+.om-pf-av { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 18px; font-weight: 700; color: #1a1408; background: var(--gold); }
+.om-pf-id { flex: 1 1 auto; min-width: 0; }
+.om-pf-id b { display: block; font-size: 14px; }
+.om-pf-id span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.om-pf-id em { display: block; font-style: normal; font-size: 11px; color: var(--ink-2); margin-top: 3px; }
+.om-pf-badge { font-size: 10px; font-weight: 700; color: var(--gold); background: var(--gold-soft); padding: 4px 9px; border-radius: 99px; }
+.om-pf-stats { display: flex; gap: 6px; padding: 8px 0; }
+.om-pf-stats > div { flex: 1 1 0; text-align: center; }
+.om-pf-stats b { display: block; font-size: 16px; font-weight: 700; color: var(--gold); }
+.om-pf-stats span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }

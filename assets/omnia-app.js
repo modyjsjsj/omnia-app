@@ -1,4 +1,4 @@
-window.__OMNIA_VER='32';
+window.__OMNIA_VER='33';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -7621,6 +7621,152 @@ window.OMEXP_PROMPT = (function () {
   U.plan = vPlan;
   window.OMPLAN = { view: vPlan, wizard: vWizard, act: act };
 })();
+/* أمنية — الإعدادات وحسابي، بالكلام المنقول من screens/settings-ar.md و profile-ar.md */
+(function () {
+  'use strict';
+  var S = window.OMS, T = window.OMT, U = window.OMUI;
+  var ic = U.ic, esc = U.esc, ltr = U.ltr;
+
+  function rr() { if (window.Omnia) window.Omnia.render(); }
+  function go(p) { if (window.Omnia) window.Omnia.go(p); }
+  var LANGS = ['العربية', 'English', 'Français'];
+  var THEMES = ['النظام', 'فاتح', 'داكن'];
+  var VOICES = ['Tina', 'Cindy', 'Liora Mira', 'Raymond', 'Zane', 'Katerina', 'Ryan', 'Mia', 'Cici',
+    'Theo Calm', 'Serena', 'Maia', 'Evan', 'Qiao', 'Momo', 'Wil', 'Angel', 'Li Cassian', 'Joyner',
+    'Gold', 'Jennifer', 'Aiden', 'Mione', 'Sunny', 'Dylan', 'Eric', 'Peter', 'Joseph Chen', 'Marcus',
+    'Li', 'Rocky', 'Kiki', 'Sohee', 'Eliška', 'Alek', 'Arda', 'Dolce', 'Lenn', 'Ono Anna', 'Sonrisa',
+    'Bodega', 'Andre', 'Radio Gol', 'Rizky', 'Roya', 'Hana', 'Jakub', 'Griet', 'Marina', 'Siiri',
+    'Ingrid', 'Sigga', 'Bea', 'Chloe', 'Emilien', 'longanlingxin'];
+
+  function ui() { var s = S.state.ui; if (!s.lang) s.lang = 'العربية'; if (!s.theme) s.theme = 'داكن'; return s; }
+
+  /* ---------------- الإعدادات ---------------- */
+  function vSettings() {
+    var st = S.state, u = ui();
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('الإعدادات', 'تفضيلات التطبيق والحساب');
+
+    h += '<div class="om-set-h2">تفضيلات المذاكرة</div>';
+    h += '<div class="om-set-card">' +
+      '<div class="om-set-row"><div><b>إشعارات المهام والامتحانات والمذاكرة</b>' +
+      '<span>' + (st.ui.notify ? 'الإشعارات مفعلة على الجهاز ده.' : 'الإشعارات غير مفعلة. فعّلها هنا أو عند بدء مؤقت مذاكرة.') + '</span></div>' +
+      '<button class="om-set-sw' + (st.ui.notify ? ' is-on' : '') + '" data-a="toggle-notify" aria-label="إشعارات المهام والامتحانات والمذاكرة"><i></i></button></div>' +
+      '<div class="om-set-row"><div><b>إظهار المصادر في ردود AI</b>' +
+      '<span>بيوريك الصفحة اللي الكلام منها.</span></div>' +
+      '<button class="om-set-sw' + (st.ui.sources !== 0 ? ' is-on' : '') + '" data-a="toggle-sources" aria-label="إظهار المصادر في ردود AI"><i></i></button></div>' +
+      '</div>';
+
+    h += '<div class="om-set-h2">اللغة والمظهر</div>';
+    h += '<div class="om-set-card">' +
+      '<p class="om-set-note" dir="ltr" style="text-align:start">Arabic and RTL layout are supported.</p>' +
+      '<div class="om-set-chips">' + LANGS.map(function (l) {
+        return '<button class="om-set-chip' + (u.lang === l ? ' is-on' : '') + '" data-a="set-lang" data-v="' + esc(l) + '">' + esc(l) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="om-set-chips">' + THEMES.map(function (t) {
+        return '<button class="om-set-chip' + (u.theme === t ? ' is-on' : '') + '" data-a="set-theme" data-v="' + esc(t) + '">' + esc(t) + '</button>';
+      }).join('') + '</div>' +
+      '<p class="om-set-note">المظهر الفاتح لسه مش جاهز في النسخة دي؛ اختياره بيتحفظ وهيتفعّل مع تحديث المظهر.</p>' +
+      '</div>';
+
+    h += '<div class="om-set-h2">صوت المعلّم المباشر</div>';
+    h += '<div class="om-set-card">' +
+      '<p class="om-set-note">الصوت ده هيتحفظ لجلسة المعلّم المباشر الجاية.</p>' +
+      '<div class="om-set-chips om-set-chips--wrap">' + VOICES.map(function (v) {
+        return '<button class="om-set-chip' + (st.ai.voice === v ? ' is-on' : '') + '" data-a="set-voice" data-v="' + esc(v) + '">' + esc(v) + '</button>';
+      }).join('') + '</div></div>';
+
+    h += '<div class="om-set-h2">المفتاح والبيانات</div>';
+    h += '<div class="om-set-card">' +
+      '<div class="om-set-row" style="display:block">' +
+      '<b>مفتاح Gemini</b><span>المفتاح بيتخزن على جهازك بس، ومش بيتبعت لأي حاجة غير جوجل.</span>' +
+      '<div class="om-field" style="margin-top:10px"><input type="password" data-bind="aikey" value="' + esc(st.ai.key) + '" placeholder="الصق المفتاح هنا" dir="ltr" style="text-align:left;direction:ltr"></div>' +
+      '<div class="om-pc-btns" style="margin-top:10px"><button class="om-btn om-btn--sm" data-a="save-key">' + (st.ai.checking ? 'بجرب المفتاح…' : 'احفظ واختبر المفتاح') + '</button>' +
+      (S.hasKey() ? '<button class="om-btn om-btn--sm om-btn--ghost" data-a="clear-key">امسحه</button>' : '') +
+      '</div></div>' +
+      '<div class="om-set-row"><div><b>الخلفية</b><span>صورة مخففة ورا الشاشات</span></div>' +
+      '<div style="display:flex;gap:6px"><button class="om-set-link" data-a="wall-default">الافتراضية</button>' +
+      '<button class="om-set-link" data-a="wall-pick">صورة</button>' +
+      '<button class="om-set-link" data-a="wall-off">شيل</button></div></div>' +
+      '<input type="file" accept="image/*" id="om-wallfile" class="om-hidden">' +
+      '</div>';
+
+    h += '<div class="om-set-h2">الحساب</div>';
+    h += '<div class="om-set-card">' +
+      '<button class="om-set-linkrow" data-a="go" data-to="profile">' + ic('page') + '<span>حسابي</span>' + ic('chev') + '</button>' +
+      '<button class="om-set-linkrow" data-a="go" data-to="progress">' + ic('gauge') + '<span>التقدم</span>' + ic('chev') + '</button>' +
+      '<button class="om-set-linkrow" data-a="go" data-to="weak">' + ic('chart') + '<span>نقاط الضعف</span>' + ic('chev') + '</button>' +
+      '<button class="om-set-linkrow" data-a="go" data-to="plan">' + ic('calendar') + '<span>الخطة</span>' + ic('chev') + '</button>' +
+      '</div>';
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ---------------- حسابي ---------------- */
+  function vProfile() {
+    var st = S.state;
+    var q = (function () {
+      var r = 0, w = 0;
+      Object.keys(st.marks || {}).forEach(function (k) { r += (st.marks[k].right || 0); w += (st.marks[k].wrong || 0); });
+      return { r: r, w: w, pct: (r + w) ? Math.round((r * 100) / (r + w)) : 0 };
+    })();
+    var tasks = S.listTasks ? S.listTasks() : [];
+    var done = tasks.filter(function (t) { return t.done; }).length;
+    var dp = (function () {
+      var n = T.pageCount(), l = Object.keys(st.learned || {}).length;
+      return n ? Math.round((l / n) * 100) : 0;
+    })();
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('حسابي', 'ملفك وخياراتك الدراسية');
+    h += '<div class="om-pf-head">' +
+      '<div class="om-pf-av">' + esc('م') + '</div>' +
+      '<div class="om-pf-id"><b>محمد عصام</b><span>حساب محلي على جهازك</span>' +
+      '<em>' + esc(T.doc() ? String(T.doc().name || '').replace(/\.pdf$/i, '') : 'لسه مفيش كتاب') + '</em></div>' +
+      '<span class="om-pf-badge">مجانية</span></div>';
+
+    h += '<div class="om-set-h2">الملف الدراسي</div>';
+    h += '<div class="om-set-card">' +
+      '<div class="om-pf-stats">' +
+      '<div><b>' + ltr(S.ar(dp) + '%') + '</b><span>التقدم</span></div>' +
+      '<div><b>' + ltr(S.ar(q.pct) + '%') + '</b><span>Quiz</span></div>' +
+      '<div><b>' + ltr(S.ar(S.streak())) + '</b><span>Streak</span></div>' +
+      '<div><b>' + ltr(S.ar(done) + '/' + S.ar(tasks.length)) + '</b><span>Tasks</span></div>' +
+      '</div></div>';
+
+    h += '<div class="om-set-h2">الاشتراك</div>';
+    h += '<div class="om-set-card"><div class="om-set-row"><div><b>مجانية</b>' +
+      '<span>نشط · كل الميزات مفتوحة، من غير أي حد أقصى. المفتاح بتاعك إنت.</span></div></div>' +
+      '<div class="om-set-note">مفيش اشتراك مدفوع في النسخة دي، ومفيش حدود على عدد الشروحات أو الكتب.</div></div>';
+
+    h += '<div class="om-set-h2">اختصارات</div>';
+    h += '<div class="om-set-card">' +
+      row('progress', 'التقدم') + row('weak', 'نقاط الضعف') + row('plan', 'الخطة') +
+      row('settings', 'الإعدادات') +
+      '<button class="om-set-linkrow" data-a="reset-guide">' + ic('refresh') + '<span>إعادة دليل المذاكرة</span>' + ic('chev') + '</button>' +
+      '</div>';
+
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+  function row(to, label) {
+    return '<button class="om-set-linkrow" data-a="go" data-to="' + to + '"><span>' + esc(label) + '</span>' + ic('chev') + '</button>';
+  }
+
+  function act(name, v) {
+    var u = ui();
+    switch (name) {
+      case 'set-lang': u.lang = v; S.save(); rr(); return true;
+      case 'set-theme': u.theme = v; S.save(); rr(); return true;
+      case 'set-voice': S.state.ai.voice = v; S.save(); rr(); return true;
+      case 'reset-guide': S.state.ui.seenIntro = 0; S.save(); rr(); return true;
+    }
+    return false;
+  }
+
+  U.settings = vSettings;
+  U.profile = vProfile;
+  window.OMSET = { act: act };
+})();
 /* أمنية — app shell, router and events */
 (function () {
   'use strict';
@@ -7664,6 +7810,7 @@ window.OMEXP_PROMPT = (function () {
     if (p === 'quiz') return U.quizView();
     if (p === 'map') return U.map();
     if (p === 'settings') return U.settings();
+    if (p === 'profile') return U.profile();
     if (p === 'hub') return U.hub();
     if (p === 'progress') return U.progress();
     if (p === 'session') return U.session();
@@ -8143,6 +8290,7 @@ window.OMEXP_PROMPT = (function () {
   /* ---------------- actions ---------------- */
   function act(name, v, el) {
     var w = S.state.wizard;
+    if (window.OMSET && window.OMSET.act(name, v, el)) return;
     if (window.OMPLAN && window.OMPLAN.act(name, v, el)) return;
     if (window.OMPROG && window.OMPROG.act(name, v, el)) return;
     if (window.OMWEAK && window.OMWEAK.act(name, v, el)) return;
