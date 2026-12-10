@@ -1,3 +1,4 @@
+window.__OMNIA_VER='23';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
