@@ -1265,3 +1265,87 @@
 .om-filebtn { cursor: pointer; -webkit-user-select: none; user-select: none; }
 .om-filebtn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
 label.om-sheet-row { cursor: pointer; }
+/* أمنية — ستايل شاشات: كروت النهاردة، الامتحان، البحث، والخريطة الذهنية */
+
+/* ---------- أرقام وإحصاء ---------- */
+.om-stcard { display: flex; gap: 8px; }
+.om-st { flex: 1 1 0; background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px; text-align: center; }
+.om-st b { display: block; font-size: 19px; font-weight: 700; color: var(--gold-2); }
+.om-st span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.om-note--err { color: var(--red); border-color: rgba(231, 112, 103, .28); background: var(--red-soft); }
+
+/* ---------- أزرار صغيرة على السطور ---------- */
+.om-line-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.om-mini {
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--line-2);
+  color: var(--ink-2); border-radius: 999px; padding: 6px 11px;
+  font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1;
+}
+.om-mini:active { transform: scale(.97); }
+.om-mini svg { width: 13px; height: 13px; }
+.om-mini--on { color: var(--gold-2); border-color: var(--gold-line); background: var(--gold-soft); }
+
+/* ---------- كارت المراجعة ---------- */
+.om-srs-back {
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+  direction: ltr; text-align: left; font-size: 13.5px; line-height: 1.65; color: var(--ink-2);
+}
+.om-bar--two { gap: 8px; }
+.om-bar--two .om-btn { flex: 1 1 0; }
+
+/* ---------- الامتحان ---------- */
+.om-exam-timer {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin: 4px 0 12px; padding: 9px 12px; border-radius: 14px;
+  background: var(--gold-soft); border: 1px solid var(--gold-line); color: var(--gold-2);
+  font-size: 12px; font-weight: 700;
+}
+.om-exam-l { font-size: 19px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.om-rev .om-q-text { margin-bottom: 8px; }
+.om-rev-r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.om-rev-r span { color: var(--muted); flex: 0 0 auto; }
+.om-rev-r b { direction: ltr; text-align: left; font-weight: 600; color: var(--ink); }
+
+/* ---------- البحث ---------- */
+.om-search-f { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; padding: 6px 8px 6px 12px; }
+.om-search-f input {
+  flex: 1 1 auto; min-width: 0; background: transparent; border: 0; outline: none;
+  color: var(--ink); font-family: inherit; font-size: 14px; padding: 8px 0;
+}
+.om-res { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin-bottom: 8px; }
+.om-res-l { direction: ltr; text-align: left; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); margin: 6px 0 0; }
+
+/* ---------- الخريطة الذهنية ---------- */
+.om-mm-wrap {
+  position: relative; margin: 4px 0 10px; height: 60vh; min-height: 340px;
+  border-radius: 20px; border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 45%, #171a21 0%, #10121A 70%);
+  overflow: hidden; touch-action: none;
+}
+.om-mm { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.om-mm text { pointer-events: none; }
+.om-mm-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.om-mm-bar .om-mini { flex: 0 0 auto; }
+.om-mm-hint { margin: 8px 2px 0; font-size: 11px; line-height: 1.6; }
+.om-mm-range { margin-top: 12px; }
+.om-mm-inputs { display: flex; gap: 10px; margin-bottom: 10px; }
+.om-mm-inputs label { flex: 1 1 0; font-size: 11.5px; color: var(--muted); display: block; }
+.om-mm-inputs input {
+  display: block; width: 100%; margin-top: 5px; box-sizing: border-box;
+  background: var(--card-2); border: 1px solid var(--line-2); border-radius: 12px;
+  color: var(--ink); font-family: inherit; font-size: 14px; padding: 9px 11px; outline: none;
+}
+.om-mm-png { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; padding: 8px; background: var(--card); }
+.om-mm-png img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.om-mm-png .om-line-acts { margin-top: 8px; }
+.om-mm-png a.om-mini { text-decoration: none; }
+
+/* ---------- رسالة طايرة ---------- */
+.om-toast {
+  position: fixed; left: 12px; right: 12px; bottom: 22px; z-index: 90;
+  background: rgba(27, 29, 34, .97); border: 1px solid var(--gold-line); color: var(--ink);
+  border-radius: 16px; padding: 12px 14px; font-size: 12.5px; line-height: 1.6;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45); text-align: right;
+}
+.om-toast--err { border-color: rgba(231, 112, 103, .45); color: #FFD9D5; }

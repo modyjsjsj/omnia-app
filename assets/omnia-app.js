@@ -46,7 +46,13 @@ window.OMS = (function () {
       scores: [],
       ai: { key: '', log: [], model: '', models: [] },
       ui: { wall: 'default', wallSrc: '', page: null, paste: '', busy: '', pdfErr: '' },
-      timer: null
+      timer: null,
+      srs: { key: '', cards: {} },
+      saved: [],
+      maps: {},
+      exam: null,
+      examMinutes: 15,
+      examDate: ''
     };
   }
 
@@ -738,13 +744,21 @@ window.OMT = (function () {
   function words(s) { return String(s || '').split(/\s+/).filter(Boolean); }
 
   /* ---- is this actually words, or a token / a scan with no text layer? ---- */
+  /* arabic arrives in presentation forms from some PDFs, plus bidi control marks */
+  var LETTER = /[A-Za-z\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  function stripMarks(t) {
+    return String(t || '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+  }
   function isReadableLine(l) {
-    var t = String(l == null ? '' : l).trim();
+    var t = stripMarks(String(l == null ? '' : l)).trim();
     if (t.length < 8) return false;
-    var letters = (t.match(/[A-Za-z\u0600-\u06FF]/g) || []).length;
+    var letters = (t.match(new RegExp(LETTER.source, 'g')) || []).length;
     if (letters < 8) return false;
     if (letters / t.length < 0.45) return false;
-    var real = t.split(/\s+/).filter(function (w) { return /[A-Za-z\u0600-\u06FF]{2,}/.test(w); });
+    var real = t.split(/\s+/).filter(function (w) {
+      var hits = w.match(new RegExp(LETTER.source, 'g')) || [];
+      return hits.length >= 2;
+    });
     if (!real.length) return false;
     if (real.length === 1 && t.length > 24) return false;      /* one long token: a key, a hash, base64 */
     return true;
@@ -1232,6 +1246,340 @@ window.OMT = (function () {
     solveSet: solveSet, summaryFor: summaryFor, cap: cap
   };
 })();
+/* أمنية — التكرار المتباعد، الامتحان التجريبي، الصوت، البحث والحفظ.
+   كل حاجة هنا بتتحسب من كتابه هو. مفيش أي محتوى دراسة جوه الملف ده. */
+window.OMSRS = (function () {
+  'use strict';
+  var S = window.OMS;
+  var T = window.OMT;
+
+  var DAY = 86400000;
+  /* صندوق لكل كارت: كل مرة تعرفه بينزل صندوق لفوق، والغلط بيرجّعه لأول صندوق */
+  var BOX = [0, 1, 3, 7, 16, 35, 60];
+  var WRONG_GAP = 12 * 60 * 1000; /* الكارت اللي تغلط فيه يرجع بعد ١٢ دقيقة */
+
+  function box() {
+    var s = S.state;
+    if (!s.srs || typeof s.srs !== 'object') s.srs = { key: '', cards: {} };
+    if (!s.srs.cards) s.srs.cards = {};
+    if (!Array.isArray(s.saved)) s.saved = [];
+    if (!s.examDate) s.examDate = '';
+    return s.srs;
+  }
+  function docKey() { var d = T.doc(); return d ? (d.name + '|' + T.pageCount()) : ''; }
+  function keyOf(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 70); }
+
+  /* الكروت بتتصنع من كروت الفلاش اللي بتتطلع من كتابه، وبتتبني مرة لكل كتاب */
+  function ensure() {
+    var s = box(), k = docKey();
+    if (!k) return s;
+    if (s.key === k) return s;
+    s.key = k;
+    s.cards = {};
+    (T.buildDeck() || []).forEach(function (c) {
+      var kk = keyOf(c.front);
+      if (!kk) return;
+      s.cards[kk] = { t: c.front, back: c.back, page: c.page, box: 0, due: 0, seen: 0, right: 0, wrong: 0 };
+    });
+    S.save();
+    return s;
+  }
+  function cards() {
+    var s = ensure();
+    return Object.keys(s.cards).map(function (k) { return s.cards[k]; });
+  }
+  function weakPages() {
+    var st = S.stats();
+    return (st && st.weakPages) || [];
+  }
+  function dueList(mode) {
+    var now = Date.now(), wp = weakPages();
+    var all = cards();
+    var list = mode === 'weak'
+      ? all.filter(function (c) { return wp.indexOf(c.page) >= 0; })
+      : all.filter(function (c) { return !c.due || c.due <= now; });
+    list.sort(function (a, b) {
+      return ((b.wrong || 0) - (a.wrong || 0)) || ((a.due || 0) - (b.due || 0));
+    });
+    return list.slice(0, 20);
+  }
+  function dueCount() { return dueList('due').length; }
+  function laterCount() {
+    var now = Date.now();
+    return cards().filter(function (c) { return c.due > now && c.due <= now + DAY; }).length;
+  }
+  function grade(card, ok) {
+    if (!card) return;
+    var now = Date.now();
+    card.seen = (card.seen || 0) + 1;
+    card.last = now;
+    if (ok) {
+      card.right = (card.right || 0) + 1;
+      card.box = Math.min(BOX.length - 1, (card.box || 0) + 1);
+      card.due = now + BOX[card.box] * DAY;
+    } else {
+      card.wrong = (card.wrong || 0) + 1;
+      card.box = 0;
+      card.due = now + WRONG_GAP;
+    }
+    S.save();
+  }
+
+  /* ---------------- الامتحان التجريبي ---------------- */
+  /* أسئلة من كروت كتابه كمان، عشان الامتحان ميبقاش ٥ أسئلة على كتاب ١٤ صفحة */
+  function deckQuiz() {
+    var deck = T.buildDeck() || [];
+    var out = [];
+    if (deck.length < 4) return out;
+    deck.forEach(function (c, i) {
+      if (out.length >= 12) return;
+      var back = String(c.back || '');
+      if (back.length < 24) return;
+      var opts = [back];
+      var j = 1;
+      while (opts.length < 4 && j <= deck.length) {
+        var o = deck[(i + j * 3) % deck.length];
+        if (o && o.back && opts.indexOf(o.back) < 0) opts.push(String(o.back));
+        j++;
+      }
+      if (opts.length < 3) return;
+      var order = opts.slice();
+      for (var k = order.length - 1; k > 0; k--) {
+        var m = Math.floor(Math.random() * (k + 1));
+        var tmp = order[k]; order[k] = order[m]; order[m] = tmp;
+      }
+      out.push({
+        page: c.page,
+        prompt: c.kind === 'cloze' ? 'كمّل: ' + c.front : 'إيه اللي بيوصف "' + c.front + '"؟',
+        options: order.map(function (x) { return x.length > 130 ? x.slice(0, 127) + '…' : x; }),
+        correct: order.indexOf(back),
+        why: 'من صفحة ' + c.page
+      });
+    });
+    return out;
+  }
+  function pool() {
+    var a = [];
+    try { a = T.buildQuiz(null, 500) || []; } catch (e) { a = []; }
+    var seen = {}, out = [];
+    a.concat(deckQuiz()).forEach(function (q) {
+      var k = String(q.prompt || '').slice(0, 50);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push(q);
+    });
+    return out;
+  }
+  function examPoolCount() { return pool().length; }
+  function examBuild(minutes) {
+    var list = pool();
+    if (list.length < 4) return { err: 'كتابك لسه مطلعش أسئلة كفاية للامتحان. الأسئلة بتتصنع من جمل الشرح في كتابك، فمحتاج صفحات فيها كلام كامل.' };
+    var take = Math.min(list.length, 20);
+    var e = {
+      on: true,
+      list: list.slice(0, take),
+      answers: {},
+      minutes: minutes || 15,
+      deadline: Date.now() + (minutes || 15) * 60000,
+      done: false,
+      at: Date.now()
+    };
+    S.state.exam = e;
+    S.save();
+    return { ok: true, exam: e };
+  }
+  function examScore(e) {
+    var right = 0;
+    (e.list || []).forEach(function (q, i) {
+      if (e.answers && e.answers[i] === q.correct) right++;
+    });
+    return { right: right, total: (e.list || []).length };
+  }
+
+  /* ---------------- البحث والحفظ ---------------- */
+  function search(q) {
+    var ql = String(q || '').toLowerCase().trim();
+    var out = [];
+    if (ql.length < 2) return out;
+    T.pages().forEach(function (p) {
+      (p.lines || []).forEach(function (l, i) {
+        var s = String(l || '');
+        if (s.toLowerCase().indexOf(ql) >= 0) out.push({ p: p.n, i: i, line: s });
+      });
+    });
+    return out.slice(0, 40);
+  }
+  function saved() { box(); return S.state.saved || []; }
+  function isSaved(p, line) {
+    var s = box();
+    var t = String(line || '').trim();
+    return (s.saved || []).some(function (x) { return x.p === p && x.line === t; });
+  }
+  function saveLine(p, line) {
+    var s = box();
+    var t = String(line || '').trim();
+    if (!t) return false;
+    if (isSaved(p, t)) return false;
+    S.state.saved.unshift({ p: p, line: t, at: Date.now() });
+    S.state.saved = S.state.saved.slice(0, 200);
+    S.save();
+    return true;
+  }
+  function unsave(p, line) {
+    var s = box();
+    var t = String(line || '').trim();
+    S.state.saved = (S.state.saved || []).filter(function (x) { return !(x.p === p && x.line === t); });
+    S.save();
+  }
+
+  /* ---------------- الصوت ---------------- */
+  var synth = (typeof window !== 'undefined' && window.speechSynthesis) || null;
+  var cacheVoices = null;
+  function voices() {
+    if (!synth) return [];
+    var v = [];
+    try { v = synth.getVoices() || []; } catch (e) { v = []; }
+    if (v.length) cacheVoices = v;
+    return cacheVoices || v;
+  }
+  function arVoice() {
+    var v = voices();
+    for (var i = 0; i < v.length; i++) {
+      if (/^ar(\b|-|_)/i.test(String(v[i].lang || ''))) return v[i];
+    }
+    return null;
+  }
+  function hasArabic(s) { return /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(s || '')); }
+  function speak(text) {
+    stopSpeak();
+    if (!synth) return { ok: false, why: 'nosynth' };
+    var body = String(text || '').trim();
+    if (!body) return { ok: false, why: 'empty' };
+    var v = arVoice();
+    if (!v) return { ok: false, why: 'novoice' };
+    var u = new SpeechSynthesisUtterance(body.slice(0, 4000));
+    u.voice = v;
+    u.lang = v.lang || 'ar-EG';
+    u.rate = 0.95;
+    try { synth.speak(u); } catch (e) { return { ok: false, why: 'nosynth' }; }
+    return { ok: true, voice: v.name };
+  }
+  function stopSpeak() { try { if (synth) synth.cancel(); } catch (e) {} }
+
+  var ctx = null;
+  function playPcm(b64, rate) {
+    var bin = atob(b64);
+    var n = bin.length >> 1;
+    if (!n) return false;
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return false;
+    if (!ctx) ctx = new C();
+    var ab = ctx.createBuffer(1, n, rate || 24000);
+    var ch = ab.getChannelData(0);
+    for (var i = 0; i < n; i++) {
+      var lo = bin.charCodeAt(i * 2), hi = bin.charCodeAt(i * 2 + 1);
+      var s = ((hi << 8) | lo) << 16 >> 16;
+      ch[i] = s / 32768;
+    }
+    var src = ctx.createBufferSource();
+    src.buffer = ab;
+    src.connect(ctx.destination);
+    src.start(0);
+    return true;
+  }
+  /* صوت Gemini: بيتنادى بس لما يبقى فيه مفتاح، ومفيش صوت عربي على الجهاز */
+  function ttsGemini(text) {
+    var key = S.state.ai.key;
+    if (!key) return Promise.reject(new Error('nokey'));
+    var models = ['gemini-2.5-flash-preview-tts', 'gemini-2.0-flash-preview-tts'];
+    var body = {
+      contents: [{ role: 'user', parts: [{ text: 'اقرا النص ده بصوت هادي وواضح: \n\n' + String(text || '').slice(0, 3000) }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
+      }
+    };
+    function call(i) {
+      if (i >= models.length) return Promise.reject(new Error('nomodel'));
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent?key=' + encodeURIComponent(key);
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) return call(i + 1);
+          var parts = (((res.j.candidates || [])[0] || {}).content || {}).parts || [];
+          for (var k = 0; k < parts.length; k++) {
+            var inl = parts[k].inlineData || parts[k].inline_data;
+            if (inl && inl.data) {
+              var m = String(inl.mimeType || inl.mime_type || '').match(/rate=(\d+)/);
+              return { audio: inl.data, rate: m ? +m[1] : 24000 };
+            }
+          }
+          return call(i + 1);
+        });
+    }
+    return call(0);
+  }
+
+  /* ---------------- الامتحان: أيام ونقاط ضعف ---------------- */
+  function daysLeft() {
+    var d = S.state.examDate;
+    if (!d) return null;
+    var t = new Date(d + 'T00:00:00').getTime();
+    if (isNaN(t)) return null;
+    var today = new Date(new Date().toDateString()).getTime();
+    return Math.round((t - today) / DAY);
+  }
+  /* أول صفحات يراجعها النهاردة قبل الامتحان: الأكتر غلط الأول */
+  function reviewPlan() {
+    var wp = weakPages();
+    if (!wp.length) return [];
+    var dl = daysLeft();
+    var per = (dl != null && dl > 0) ? Math.max(1, Math.ceil(wp.length / dl)) : Math.min(4, wp.length);
+    return wp.slice(0, per);
+  }
+
+  /* كتابه عربي؟ النص بيطلع من الـ PDF بحروف العرض والمقلوب، فبنقولها له صريحة */
+  function arabicOnly() {
+    var d = T.doc();
+    if (!d) return false;
+    var ar = 0, lat = 0;
+    d.pages.forEach(function (p) {
+      (p.lines || []).forEach(function (l) {
+        var s = String(l || '');
+        ar += (s.match(/[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/g) || []).length;
+        lat += (s.match(/[A-Za-z]/g) || []).length;
+      });
+    });
+    return ar > 40 && ar > lat * 3;
+  }
+
+  return {
+    ensure: ensure,
+    cards: cards,
+    dueList: dueList,
+    dueCount: dueCount,
+    laterCount: laterCount,
+    grade: grade,
+    weakPages: weakPages,
+    reviewPlan: reviewPlan,
+    daysLeft: daysLeft,
+    examPoolCount: examPoolCount,
+    examBuild: examBuild,
+    examScore: examScore,
+    search: search,
+    saved: saved,
+    isSaved: isSaved,
+    saveLine: saveLine,
+    unsave: unsave,
+    arVoice: arVoice,
+    hasArabic: hasArabic,
+    speak: speak,
+    stopSpeak: stopSpeak,
+    ttsGemini: ttsGemini,
+    playPcm: playPcm,
+    arabicOnly: arabicOnly
+  };
+})();
 /* أمنية — offline PDF reader (pdf.js bundled locally, nothing leaves the device) */
 window.OMP = (function () {
   'use strict';
@@ -1505,7 +1853,10 @@ window.OMUI = (function () {
     chev: '<path d="M15 6l-6 6 6 6"/>',
     target2: '<path d="M4 12l6 6L20 6"/>',
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
-    cards: '<rect x="3.5" y="7.5" width="12" height="12" rx="2.6"/><path d="M8.5 4.5h9a2 2 0 0 1 2 2v9"/>'
+    cards: '<rect x="3.5" y="7.5" width="12" height="12" rx="2.6"/><path d="M8.5 4.5h9a2 2 0 0 1 2 2v9"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    star: '<path d="M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.6-.8z"/>',
+    volume: '<path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>'
   };
   function ic(name, cls) {
     var d = P[name] || P.spark;
@@ -2533,6 +2884,9 @@ window.OMUI = (function () {
       '<button class="om-growth-btn" data-a="focus-open">' + ic('play') + 'جلسة تركيز</button></div>';
     h += '</div>';
 
+    if (d && window.OMSRS && window.OMSRS.arabicOnly()) {
+      h += '<div class="om-note om-note--err">الكتاب ده عربي، وقراية العربي لسه مش مضبوطة: النص بيطلع حروف مقلوبة، فالموديولات مش هتطلع منه حاجة. جرّب كتاب إنجليزي، أو استنى لما أظبط العربي.</div>';
+    }
     h += '<h2 class="om-hub-q">إيه اللي تحبه نعمله؟</h2>';
     if (!d) h += '<p class="om-hub-note">كل واحدة بتفتح على طول أول ما ترفع كتابك.</p>';
     h += '<div class="om-mods">';
@@ -2637,6 +2991,9 @@ window.OMUI = (function () {
     if (!S.state.ai.key) h += noKeyLine('الشرح بالعربي سطر بسطر');
 
     h += '<div class="om-pgsec-h">صفحة ' + S.ar(pn) + '</div>';
+    if (lines.length) {
+      h += '<div class="om-line-acts"><button class="om-mini" data-a="listen-page" data-v="' + pn + '">' + ic('volume') + 'اسمع الصفحة</button></div>';
+    }
     if (img) {
       h += '<div class="om-pageimg"><img src="' + img + '" alt="صفحة ' + S.ar(pn) + '"></div>';
     } else {
@@ -2650,10 +3007,15 @@ window.OMUI = (function () {
 
     if (lines.length) h += '<h3 class="om-pgnum">1. شرح سطر بسطر</h3>';
 
+    var RS = window.OMSRS;
     lines.forEach(function (line, i) {
       var gl = ai ? ai[String(i)] : '';
+      var on = RS ? RS.isSaved(pn, line) : false;
       h += '<div class="om-less-b">' +
         '<p class="om-less-en">' + ltr(esc(line)) + '</p>' +
+        '<div class="om-line-acts">' +
+        '<button class="om-mini' + (on ? ' om-mini--on' : '') + '" data-a="line-save" data-v="' + pn + ':' + i + '">' + ic('star') + (on ? 'محفوظ' : 'احفظ السطر') + '</button>' +
+        '</div>' +
         (gl ? '<p class="om-less-ar">' + esc(gl) + '</p>' : termChips(line) +
           '<p class="om-less-ar om-less-ar--wait"><i>الشرح بالعربي</i><span>هيتكتب هنا أول ما تضيف مفتاح Gemini</span></p>') +
         '</div>';
@@ -3225,6 +3587,877 @@ window.OMUI = (function () {
   U.localSummary = localSummary;
   U.planSession = planSession;
 })();
+/* أمنية — شاشات: كروت النهاردة (تكرار متباعد)، امتحان تجريبي، بحث وحفظ، سماع الصفحة. */
+(function () {
+  'use strict';
+  var S = window.OMS;
+  var T = window.OMT;
+  var U = window.OMUI;
+  var R = window.OMSRS;
+  var ic = U.ic, esc = U.esc, ltr = U.ltr;
+
+  /* حالة الشاشة في الذاكرة بس — مش بتتخزن مع بياناته */
+  var srs = null;          /* {list, i, flip, right, wrong, mode} */
+  var voiceMsg = '';
+  var voiceBusy = false;
+  var voiceErr = '';
+  var tick = null;
+
+  function toast(msg, err) {
+    try {
+      var d = document.createElement('div');
+      d.className = 'om-toast' + (err ? ' om-toast--err' : '');
+      d.textContent = msg;
+      document.body.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 8000);
+    } catch (e) {}
+  }
+  function rr() {
+    var sc = document.querySelector('.om-scroll');
+    var top = sc ? sc.scrollTop : 0;
+    if (window.Omnia) window.Omnia.render();
+    var ns = document.querySelector('.om-scroll');
+    if (ns && top) ns.scrollTop = top;
+  }
+  function noBook() {
+    return '<div class="om-scroll"><div class="om-inner">' +
+      U.topbar('لسه مفيش كتاب', 'ارفع PDF الأول', {}) +
+      '<div class="om-hub-empty">' + ic('book') + '<span>الحاجة دي بتشتغل على كتابك هو. ارفع PDF من صفحة الرفع، وبعدها كل حاجة بتتحسب منه.</span></div>' +
+      '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">ارفع كتابي</button>' +
+      '</div></div>';
+  }
+  function mmss(ms) {
+    var s2 = Math.max(0, Math.round(ms / 1000));
+    var m = Math.floor(s2 / 60), s = s2 % 60;
+    return S.pad(m) + ':' + S.pad(s);
+  }
+
+  /* ================= كروت النهاردة ================= */
+  function vSrs() {
+    if (!T.doc()) return noBook();
+    R.ensure();
+    if (!srs) {
+      var due = R.dueList('due').length, all = R.cards().length, later = R.laterCount();
+      var h = '<div class="om-scroll"><div class="om-inner">';
+      h += U.topbar('كروت النهاردة', 'مراجعة بالتكرار المتباعد', {});
+      h += '<div class="om-card om-stcard">' +
+        '<div class="om-st"><b>' + S.ar(due) + '</b><span>مستحق النهاردة</span></div>' +
+        '<div class="om-st"><b>' + S.ar(all) + '</b><span>كل الكروت</span></div>' +
+        '<div class="om-st"><b>' + S.ar(later) + '</b><span>جاي في ٢٤ ساعة</span></div>' +
+        '</div>';
+      h += '<p class="om-note">الكارت اللي تغلط فيه يرجع عليك بعد شوية قصيرة، واللي تعرفه بيبعد لحد ما تشوفه بعد يوم أو أسبوع. كل ده بيتحسب من كروت كتابك.</p>';
+      if (!all) {
+        h += '<div class="om-hub-empty">' + ic('cards') + '<span>كتابك لسه مطلعش كروت. الكروت بتتصنع من مصطلحات وجمل كتابك، فمحتاج صفحات فيها كلام كامل.</span></div>';
+      } else if (!due) {
+        h += '<div class="om-hub-empty">' + ic('check') + '<span>مفيش كارت مستحق دلوقتي. اللي جاي: ' + S.ar(later) + ' كارت في الـ٢٤ ساعة الجاية. تقدر تراجع الكل براحتك.</span></div>';
+        h += '<div class="om-gap"></div><button class="om-btn" data-a="srs-start" data-v="all">راجع الكل براحتك</button>';
+      } else {
+        h += '<div class="om-gap"></div><button class="om-btn" data-a="srs-start" data-v="due">ابدأ مراجعة ' + S.ar(due) + ' كارت</button>';
+      }
+      var wp = R.weakPages();
+      if (wp.length) {
+        h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="srs-start" data-v="weak">راجع كروت نقاط الضعف (' + S.ar(wp.length) + ' صفحة)</button>';
+      }
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    if (srs.done) {
+      var d = '<div class="om-scroll"><div class="om-inner">';
+      d += U.topbar('خلصت المراجعة', S.ar(srs.right) + ' صح من ' + S.ar(srs.right + srs.wrong), { noBack: true });
+      d += '<div class="om-card om-stcard">' +
+        '<div class="om-st"><b>' + S.ar(srs.right) + '</b><span>فاكرها</span></div>' +
+        '<div class="om-st"><b>' + S.ar(srs.wrong) + '</b><span>نسيتها</span></div>' +
+        '<div class="om-st"><b>' + S.ar(R.dueCount()) + '</b><span>لسه مستحق</span></div></div>';
+      d += '<p class="om-note">اللي نسيتها هيرجع عليك بعد شوية قصيرة. اللي عرفتها بيبعد، وده اللي بيخلي المراجعة تثبت.</p>';
+      d += '<div class="om-gap"></div><button class="om-btn" data-a="srs-exit">رجوع للمساحة</button>';
+      d += '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="go" data-to="weak">شوف نقاط الضعف</button>';
+      d += '<div class="om-gap-l"></div></div></div>';
+      return d;
+    }
+
+    var c = srs.list[srs.i];
+    if (!c) { srs = null; return vSrs(); }
+    var pct = Math.round((srs.i / srs.list.length) * 100);
+    var v = '<div class="om-scroll"><div class="om-inner">';
+    v += U.topbar('مراجعة الكروت', 'كارت ' + S.ar(srs.i + 1) + ' من ' + S.ar(srs.list.length), {
+      noBack: true,
+      action: '<button class="om-iconbtn" data-a="srs-exit" aria-label="خروج">' + ic('close') + '</button>'
+    });
+    v += '<div class="om-track"><div class="om-fill" style="width:' + pct + '%"></div></div>';
+    v += '<div class="om-q-card"><span class="om-q-tag">صفحة ' + S.ar(c.page) + '</span>' +
+      '<div class="om-q-text">' + ltr(esc(c.t)) + '</div>' +
+      (srs.flip ? '<div class="om-srs-back">' + ltr(esc(c.back)) + '</div>' : '') + '</div>';
+    v += '<div class="om-line-acts"><button class="om-mini" data-a="listen-card">' + ic('volume') + 'اسمع الكارت</button></div>';
+    if (voiceBusy) v += '<p class="om-note">بجهز الصوت…</p>';
+    if (voiceMsg) v += '<p class="om-note">' + esc(voiceMsg) + '</p>';
+    if (voiceErr) v += '<p class="om-note om-note--err">' + esc(voiceErr) + '</p>';
+    if (!srs.flip) {
+      v += '<div class="om-bar"><button class="om-btn" data-a="srs-flip">شوف الإجابة</button></div>';
+    } else {
+      v += '<div class="om-bar om-bar--two">' +
+        '<button class="om-btn om-btn--ghost" data-a="srs-wrong">' + ic('close') + 'مش فاكرها</button>' +
+        '<button class="om-btn" data-a="srs-right">' + ic('check') + 'فاكرها</button></div>';
+    }
+    v += '<div class="om-gap-l"></div></div></div>';
+    return v;
+  }
+
+  function srsStart(mode) {
+    R.ensure();
+    var list = mode === 'all' ? R.cards().slice(0, 20) : R.dueList(mode || 'due');
+    if (!list.length) { srs = null; rr(); return; }
+    srs = { list: list, i: 0, flip: false, right: 0, wrong: 0, done: false, mode: mode || 'due' };
+    voiceMsg = ''; voiceErr = '';
+    rr();
+  }
+  function srsGrade(ok) {
+    if (!srs || srs.done) return;
+    var c = srs.list[srs.i];
+    R.grade(c, ok);
+    if (ok) srs.right++; else srs.wrong++;
+    srs.i++;
+    srs.flip = false;
+    voiceMsg = ''; voiceErr = '';
+    if (srs.i >= srs.list.length) srs.done = true;
+    rr();
+  }
+
+  /* ================= الامتحان التجريبي ================= */
+  function examOf() {
+    var e = S.state.exam;
+    return (e && e.on && Array.isArray(e.list) && e.list.length) ? e : null;
+  }
+  function vExam() {
+    if (!T.doc()) return noBook();
+    var e = examOf();
+    var h = '<div class="om-scroll"><div class="om-inner">';
+
+    if (!e) {
+      var n = R.examPoolCount();
+      h += U.topbar('امتحان تجريبي', 'من كتابك، بوقت ونتيجة', {});
+      h += '<div class="om-card"><div class="om-card-t">الامتحان بيتصنع من كتابك</div>' +
+        '<p class="om-note">كتابك بيدّي <b>' + S.ar(n) + '</b> سؤال دلوقتي. الأسئلة بتتصنع من جمل الشرح اللي في صفحاتك، مش من أي حاجة تانية.</p></div>';
+      if (n < 4) {
+        h += '<div class="om-hub-empty">' + ic('alert') + '<span>كتابك لسه مطلعش أسئلة كفاية للامتحان. محتاج صفحات فيها جمل شرح كاملة.</span></div>';
+      } else {
+        var mins = S.state.examMinutes || 15;
+        h += '<div class="om-card"><div class="om-card-t">الوقت</div><div class="om-opts">';
+        [10, 15, 20].forEach(function (m) {
+          h += '<button class="om-opt' + (mins === m ? ' om-opt--on' : '') + '" data-a="exam-min" data-v="' + m + '"><b>' + S.ar(m) + '</b><span>دقيقة</span></button>';
+        });
+        h += '</div></div>';
+        h += '<div class="om-gap"></div><button class="om-btn" data-a="exam-start">' + ic('play') + 'ابدأ الامتحان</button>';
+        h += '<p class="om-note">السؤال اللي متعرفهوش سيبك منه وكمّل، وفي الآخر هتشوف نتيجتك والأسئلة اللي غلطت فيها.</p>';
+      }
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    if (e.done) {
+      var sc = R.examScore(e);
+      var pct = Math.round((sc.right / Math.max(1, sc.total)) * 100);
+      h += U.topbar('نتيجة الامتحان', S.ar(sc.right) + ' من ' + S.ar(sc.total), { noBack: true });
+      h += '<div class="om-card om-stcard">' +
+        '<div class="om-st"><b>' + S.ar(pct) + '%</b><span>النتيجة</span></div>' +
+        '<div class="om-st"><b>' + S.ar(sc.right) + '</b><span>صح</span></div>' +
+        '<div class="om-st"><b>' + S.ar(sc.total - sc.right) + '</b><span>غلط</span></div></div>';
+      var wrongs = [];
+      e.list.forEach(function (q, i) {
+        if (e.answers[i] !== q.correct) wrongs.push({ q: q, i: i, mine: e.answers[i] });
+      });
+      if (!wrongs.length) {
+        h += '<div class="om-hub-empty">' + ic('check') + '<span>مفيش ولا غلطة. جرّب وقت أقل المرة الجاية.</span></div>';
+      } else {
+        h += '<div class="om-pgsec-h">اللي غلطت فيه</div>';
+        wrongs.forEach(function (w) {
+          h += '<div class="om-card om-rev"><span class="om-q-tag">صفحة ' + S.ar(w.q.page) + '</span>' +
+            '<div class="om-q-text">' + ltr(esc(w.q.prompt)) + '</div>' +
+            '<div class="om-rev-r"><span>إجابتك</span><b>' + (w.mine == null ? 'سيبتها' : ltr(esc(w.q.options[w.mine]))) + '</b></div>' +
+            '<div class="om-rev-r"><span>الصح</span><b>' + ltr(esc(w.q.options[w.q.correct])) + '</b></div>' +
+            '<div class="om-why">' + ltr(esc(w.q.why)) + '</div></div>';
+        });
+      }
+      h += '<div class="om-gap"></div><button class="om-btn" data-a="exam-again">امتحان تاني</button>';
+      h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="go" data-to="weak">شوف نقاط الضعف</button>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    h += U.topbar('امتحان تجريبي', 'سؤال ' + S.ar(e.list.length), {
+      noBack: true,
+      action: '<button class="om-iconbtn" data-a="exam-exit" aria-label="خروج">' + ic('close') + '</button>'
+    });
+    h += '<div class="om-exam-timer"><span class="om-exam-l" id="om-exam-left">' + mmss(e.deadline - Date.now()) + '</span><span>فاضل</span></div>';
+    e.list.forEach(function (q, qi) {
+      h += '<div class="om-q-card"><span class="om-q-tag">سؤال ' + S.ar(qi + 1) + ' • صفحة ' + S.ar(q.page) + '</span>' +
+        '<div class="om-q-text">' + ltr(esc(q.prompt)) + '</div><div class="om-q-opts">';
+      q.options.forEach(function (o, oi) {
+        var cls = 'om-q-opt' + (e.answers[qi] === oi ? ' om-q-opt--on' : '');
+        h += '<button class="' + cls + '" data-a="exam-opt" data-v="' + qi + ':' + oi + '"><b>' + 'ABCD'[oi] + '</b><span>' + ltr(esc(o)) + '</span></button>';
+      });
+      h += '</div></div>';
+    });
+    h += '<div class="om-gap"></div></div>';
+    h += '<div class="om-bar"><button class="om-btn" data-a="exam-submit">' + ic('check') + 'سلّم الامتحان</button></div>';
+    h += '</div>';
+    return h;
+  }
+  function examTick() {
+    var e = examOf();
+    var el = document.getElementById('om-exam-left');
+    if (!e || e.done) { stopTick(); return; }
+    var left = e.deadline - Date.now();
+    if (el) el.textContent = mmss(left);
+    if (left <= 0) {
+      stopTick();
+      e.done = true;
+      S.save();
+      rr();
+    }
+  }
+  function startTick() {
+    if (tick) return;
+    tick = setInterval(examTick, 1000);
+  }
+  function stopTick() { if (tick) { clearInterval(tick); tick = null; } }
+
+  /* ================= بحث وحفظ ================= */
+  function vSearch() {
+    if (!T.doc()) return noBook();
+    var q = String(S.state.ui.q || '');
+    var res = R.search(q);
+    var sv = R.saved();
+    var h = '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('بحث في الكتاب', 'دوّر على أي كلمة في صفحاتك', {});
+    h += '<div class="om-prompt-f om-search-f">' +
+      '<input id="om-search-input" type="text" dir="auto" placeholder="اكتب كلمة من كتابك…" value="' + esc(q) + '"' +
+      ' onkeydown="if(event.key===\'Enter\'){Omnia.act(\'search-go\')}">' +
+      '<button class="om-send" data-a="search-go" aria-label="ابحث">' + ic('search') + '</button></div>';
+    if (q.length >= 2) {
+      h += '<div class="om-pgsec-h">' + (res.length ? S.ar(res.length) + ' نتيجة' : 'مفيش نتيجة') + '</div>';
+      if (!res.length) {
+        h += '<div class="om-hub-empty">' + ic('search') + '<span>الكلمة دي مش موجودة في كتابك. جرّب كلمة أقصر أو جزء من الكلمة.</span></div>';
+      }
+      res.slice(0, 25).forEach(function (r) {
+        var on = R.isSaved(r.p, r.line);
+        h += '<div class="om-res"><span class="om-q-tag">صفحة ' + S.ar(r.p) + '</span>' +
+          '<p class="om-res-l">' + ltr(esc(r.line)) + '</p>' +
+          '<div class="om-line-acts">' +
+          '<button class="om-mini' + (on ? ' om-mini--on' : '') + '" data-a="search-save" data-v="' + r.p + ':' + r.i + '">' + ic('star') + (on ? 'محفوظ' : 'احفظ السطر') + '</button>' +
+          '<button class="om-mini" data-a="listen-page" data-v="' + r.p + '">' + ic('volume') + 'اسمع الصفحة</button>' +
+          '</div></div>';
+      });
+    }
+    h += '<div class="om-pgsec-h">السطور المحفوظة (' + S.ar(sv.length) + ')</div>';
+    if (!sv.length) {
+      h += '<div class="om-hub-empty">' + ic('star') + '<span>لسه محفظتش سطر. من نتيجة بحث، أو من صفحة الشرح، اضغط "احفظ السطر" وهتلاقيه هنا.</span></div>';
+    } else {
+      sv.slice(0, 30).forEach(function (x) {
+        h += '<div class="om-res"><span class="om-q-tag">صفحة ' + S.ar(x.p) + '</span>' +
+          '<p class="om-res-l">' + ltr(esc(x.line)) + '</p>' +
+          '<div class="om-line-acts"><button class="om-mini" data-a="search-unsave" data-v="' + x.p + ':' + x.line.replace(/:/g, ' ') + '">' + ic('trash') + 'شيله</button></div></div>';
+      });
+    }
+    if (voiceBusy) h += '<p class="om-note">بجهز الصوت…</p>';
+    if (voiceMsg) h += '<p class="om-note">' + esc(voiceMsg) + '</p>';
+    if (voiceErr) h += '<p class="om-note om-note--err">' + esc(voiceErr) + '</p>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  /* ================= سماع صفحة ================= */
+  function pageText(pn) {
+    var lines = T.displayLines(pn);
+    return lines.join('. ');
+  }
+  function listen(text) {
+    voiceMsg = ''; voiceErr = '';
+    if (!text) { voiceErr = 'الصفحة دي مفيهاش نص يتقرا.'; toast(voiceErr, true); rr(); return; }
+    var r = R.speak(text);
+    if (r.ok) { voiceMsg = 'شغال بصوت ' + r.voice + ' على جهازك.'; toast(voiceMsg); rr(); return; }
+    if (r.why === 'empty') { voiceErr = 'مفيش نص يتقرا هنا.'; toast(voiceErr, true); rr(); return; }
+    /* مفيش صوت عربي على الجهاز: نقولها له بصراحة، ونستخدم Gemini بس لو فيه مفتاح */
+    var hasKey = !!(S.state.ai.key);
+    voiceErr = 'جهازك مفيهوش صوت عربي مثبت، فمش هعرف أقرا الصفحة بصوت مفهوم.';
+    if (!hasKey) {
+      voiceMsg = 'لو ضفت مفتاح Gemini من الإعدادات، أقدر أقراها بصوت Gemini.';
+      toast(voiceErr + ' ' + voiceMsg, true);
+      rr();
+      return;
+    }
+    voiceBusy = true;
+    voiceMsg = 'بجرب أقراها بصوت Gemini…';
+    rr();
+    R.ttsGemini(text).then(function (out) {
+      voiceBusy = false;
+      if (!R.playPcm(out.audio, out.rate)) {
+        voiceErr = 'الصوت رجع من Gemini بس مش عارف أشغله على المتصفح ده.';
+        toast(voiceErr, true);
+        rr();
+        return;
+      }
+      voiceErr = '';
+      voiceMsg = 'شغال بصوت Gemini.';
+      toast(voiceMsg);
+      rr();
+    })['catch'](function (e) {
+      voiceBusy = false;
+      voiceErr = (e && e.message === 'nokey')
+        ? 'محتاج مفتاح Gemini من الإعدادات عشان أقراها بالصوت.'
+        : 'صوت Gemini مش راضي يشتغل دلوقتي (يمكن الموديل مش متاح لحسابك). جرّب تاني بعد شوية.';
+      toast(voiceErr, true);
+      rr();
+    });
+  }
+
+  /* ================= الإجراءات ================= */
+  function act(n, v) {
+    switch (n) {
+      case 'srs-start': srsStart(v || 'due'); return true;
+      case 'srs-flip': if (srs) { srs.flip = true; rr(); } return true;
+      case 'srs-right': srsGrade(true); return true;
+      case 'srs-wrong': srsGrade(false); return true;
+      case 'srs-exit': srs = null; voiceMsg = ''; voiceErr = ''; rr(); return true;
+
+      case 'exam-min': S.state.examMinutes = +v || 15; S.save(); rr(); return true;
+      case 'exam-start': {
+        var r = R.examBuild(S.state.examMinutes || 15);
+        if (r.err) { S.state.exam = null; S.save(); voiceErr = r.err; rr(); return true; }
+        voiceErr = '';
+        startTick();
+        rr();
+        return true;
+      }
+      case 'exam-opt': {
+        var e = examOf();
+        if (!e) return true;
+        var p = String(v || '').split(':');
+        e.answers[+p[0]] = +p[1];
+        S.save();
+        rr();
+        return true;
+      }
+      case 'exam-submit': {
+        var e2 = examOf();
+        if (e2) { e2.done = true; S.save(); }
+        stopTick();
+        rr();
+        return true;
+      }
+      case 'exam-again': S.state.exam = null; S.save(); rr(); return true;
+      case 'exam-exit': S.state.exam = null; S.save(); stopTick(); if (window.Omnia) window.Omnia.go('hub'); return true;
+
+      case 'search-go': {
+        var el = document.getElementById('om-search-input');
+        S.state.ui.q = el ? String(el.value || '') : '';
+        S.save();
+        rr();
+        return true;
+      }
+      case 'search-save': {
+        var p2 = String(v || '').split(':');
+        var pn = +p2[0], i2 = +p2[1];
+        var line = T.displayLines(pn)[i2] || '';
+        R.saveLine(pn, line);
+        rr();
+        return true;
+      }
+      case 'search-unsave': {
+        var s2 = String(v || '');
+        var cut = s2.indexOf(':');
+        R.unsave(+s2.slice(0, cut), s2.slice(cut + 1));
+        rr();
+        return true;
+      }
+      case 'line-save': {
+        var p3 = String(v || '').split(':');
+        var pn3 = +p3[0], i3 = +p3[1];
+        var ln = T.displayLines(pn3)[i3] || '';
+        if (R.saveLine(pn3, ln)) { voiceMsg = 'السطر اتحفظ.'; } else { voiceMsg = 'السطر ده محفوظ أصلاً.'; }
+        rr();
+        return true;
+      }
+      case 'listen-page': listen(pageText(+v)); return true;
+      case 'listen-card': if (srs && srs.list[srs.i]) listen(String(srs.list[srs.i].t) + '. ' + String(srs.list[srs.i].back)); return true;
+      default: return false;
+    }
+  }
+
+  function view(page) {
+    if (page === 'srs') return vSrs();
+    if (page === 'exam') {
+      if (examOf()) startTick(); else stopTick();
+      return vExam();
+    }
+    if (page === 'search') return vSearch();
+    return null;
+  }
+
+  if (U.hubModules) {
+    U.hubModules.push(
+      { id: 'srs', ic: 'cards', t: 'كروت النهاردة', d: 'مراجعة بالتكرار المتباعد', page: 'srs' },
+      { id: 'exam', ic: 'timer', t: 'امتحان تجريبي', d: 'بوقت ونتيجة ومراجعة', page: 'exam' },
+      { id: 'search', ic: 'search', t: 'بحث في الكتاب', d: 'دوّر واحفظ السطور', page: 'search' }
+    );
+  }
+  window.OMSTUDY = { view: view, act: act, listen: listen };
+})();
+/* أمنية — خريطة ذهنية حقيقية: جذر في النص، فروع حواليه، فروع فرعية،
+   سحب وتقريب بإصبعين، كل فرع بيتفتح ويتقفل، وألوان لكل فرع، وتصدير صورة. */
+(function () {
+  'use strict';
+  var S = window.OMS;
+  var T = window.OMT;
+  var U = window.OMUI;
+  var R = window.OMSRS;
+  var ic = U.ic, esc = U.esc;
+
+  var COLORS = ['#F5B333', '#4FC3A1', '#8B8BF5', '#E8778A', '#4FA8E8', '#B8D24B', '#E0954F'];
+  var FONT = 'Cairo, "Noto Kufi Arabic", system-ui, sans-serif';
+  var view = { x: 0, y: 0, k: 1 };
+  var collapsed = {};
+  var drag = null;
+  var moved = 0;
+  var png = '';
+  var mctx = null;
+
+  function textW(t, size) {
+    try {
+      if (!mctx) mctx = document.createElement('canvas').getContext('2d');
+      mctx.font = '700 ' + size + 'px ' + FONT;
+      return mctx.measureText(String(t)).width;
+    } catch (e) {
+      return String(t).length * size * 0.56;
+    }
+  }
+  function isAr(t) { return /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(t)); }
+  function wrap(t, size, maxW) {
+    var words = String(t || '').split(/\s+/), lines = [], cur = '';
+    words.forEach(function (w) {
+      var tryLine = cur ? cur + ' ' + w : w;
+      if (textW(tryLine, size) > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = tryLine;
+    });
+    if (cur) lines.push(cur);
+    if (lines.length > 2) { lines = [lines[0], lines.slice(1).join(' ') + '…']; }
+    return lines;
+  }
+
+  function mapKey() { var d = T.doc(); return d ? d.name + '|' + T.pageCount() : ''; }
+  function store() {
+    var s = S.state;
+    if (!s.maps || typeof s.maps !== 'object') s.maps = {};
+    return s.maps;
+  }
+  function savedMap() { var m = store()[mapKey()]; return (m && m.tree) ? m : null; }
+
+  /* ---------------- building the tree from his own pages ---------------- */
+  function build(from, to) {
+    var d = T.doc();
+    if (!d) return null;
+    var max = T.pageCount();
+    from = Math.max(1, Math.min(max, from || 1));
+    to = Math.max(from, Math.min(max, to || max));
+    var terms = T.terms().filter(function (x) { return x.page >= from && x.page <= to; });
+    var inRange = [];
+    T.pages().forEach(function (p) { if (p.n >= from && p.n <= to) inRange.push(p); });
+
+    var rootLabel = (d.name || 'كتابك').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    var head = inRange[0] && inRange[0].lines && inRange[0].lines[0] ? String(inRange[0].lines[0]).trim() : '';
+    if (head && head.length >= 6 && head.length <= 60) rootLabel = head;
+    rootLabel = rootLabel.replace(/\s*[—\-–]?\s*(Page|صفحة)\s*\d+\s*$/i, '').trim() || rootLabel;
+    if (rootLabel.length > 48) rootLabel = rootLabel.slice(0, 46) + '…';
+    var used = {};
+    used[rootLabel.toLowerCase()] = 1;
+
+    var picked = terms.slice(0, 7);
+    /* لو الكتاب مطلعش مصطلحات كفاية، الفروع تبقى صفحات في المدى */
+    if (picked.length < 3) {
+      inRange.slice(0, 6).forEach(function (p, i) {
+        var t = (p.lines && p.lines[0]) ? String(p.lines[0]).trim().slice(0, 40) : 'صفحة ' + p.n;
+        picked.push({ t: t, page: p.n, def: '', sent: '', fake: true });
+      });
+    }
+
+    var seenLabels = {};
+    var kept = [];
+    picked.forEach(function (x) {
+      var k = String(x.t || '').toLowerCase().trim();
+      if (!k || k.length < 3) return;
+      if (/^(page|صفحة)\b/i.test(k)) return;
+      if (seenLabels[k] || used[k]) return;
+      seenLabels[k] = 1;
+      used[k] = 1;
+      kept.push(x);
+    });
+    picked = kept.length ? kept : picked.slice(0, 1);
+
+    var kids = picked.map(function (x, i) {
+      var sub = [];
+      if (!x.fake) {
+        /* فروع فرعية: مصطلحات تانية على نفس الصفحة، وبعدها أول جملة في الصفحة */
+        terms.forEach(function (y) {
+          if (sub.length >= 3) return;
+          if (y === x) return;
+          if (String(y.t).toLowerCase() === String(x.t).toLowerCase()) return;
+          if (y.page !== x.page) return;
+          var yk = String(y.t || '').toLowerCase().trim();
+          if (!yk || yk.length < 4 || seenLabels[yk] || used[yk]) return;
+          if (/^(page|صفحة)\b/i.test(yk)) return;
+          seenLabels[yk] = 1; used[yk] = 1;
+          sub.push({ id: 'b' + i + 'k' + sub.length, t: T.cap(y.t), page: y.page, kids: [], def: y.def || '' });
+        });
+        if (!sub.length) {
+          T.allSentences().forEach(function (o) {
+            if (sub.length >= 2) return;
+            if (o.page !== x.page) return;
+            if (o.s.toLowerCase().indexOf(String(x.t).toLowerCase()) < 0) return;
+            var w = o.s.split(/\s+/);
+            if (w.length < 4) return;
+            sub.push({ id: 'b' + i + 'k' + sub.length, t: w.slice(0, 7).join(' ') + (w.length > 7 ? '…' : ''), page: o.page, kids: [] });
+          });
+        }
+      }
+      return {
+        id: 'b' + i,
+        t: T.cap(x.t),
+        page: x.page,
+        def: x.def || '',
+        kids: sub
+      };
+    });
+
+    var tree = { id: 'root', t: rootLabel, page: from, kids: kids };
+    store()[mapKey()] = { tree: tree, from: from, to: to, at: Date.now() };
+    S.save();
+    return tree;
+  }
+
+  /* ---------------- radial layout ---------------- */
+  function layout(tree) {
+    var nodes = [], edges = [];
+    var root = { id: 'root', x: 0, y: 0, t: tree.t, page: tree.page, depth: 0, color: '#F5B333', kids: (tree.kids || []).length, open: !collapsed['root'] };
+    nodes.push(root);
+    if (collapsed['root']) return { nodes: nodes, edges: edges };
+    var bs = tree.kids || [];
+    var N = Math.max(1, bs.length);
+    var R1 = 165;
+    bs.forEach(function (b, i) {
+      var a = -Math.PI / 2 + (i * 2 * Math.PI) / N;
+      var bx = Math.cos(a) * R1, by = Math.sin(a) * R1;
+      var col = COLORS[i % COLORS.length];
+      var bn = { id: b.id, x: bx, y: by, t: b.t, page: b.page, depth: 1, color: col, kids: (b.kids || []).length, open: !collapsed[b.id], def: b.def };
+      nodes.push(bn);
+      edges.push({ from: root, to: bn, color: col, depth: 1 });
+      if (!bn.open) return;
+      var ks = b.kids || [];
+      var M = ks.length;
+      var spread = Math.min(0.95, (2 * Math.PI / N) * 0.55);
+      ks.forEach(function (k, j) {
+        var ka = a + (M === 1 ? 0 : (-spread + (2 * spread * j) / (M - 1)));
+        /* نصف قطر متبادل: العقدة اللي جنبها مش على نفس الدايرة */
+        var R2 = 300 + (j % 2 ? 78 : 0) + (j > 1 ? 34 : 0);
+        var kx = Math.cos(ka) * R2, ky = Math.sin(ka) * R2;
+        var kn = { id: k.id, x: kx, y: ky, t: k.t, page: k.page, depth: 2, color: col, kids: 0, open: true };
+        nodes.push(kn);
+        edges.push({ from: bn, to: kn, color: col, depth: 2 });
+      });
+    });
+    return { nodes: nodes, edges: edges };
+  }
+
+  function nodeBox(n) {
+    var size = n.depth === 0 ? 13 : (n.depth === 1 ? 12 : 10.5);
+    var maxW = n.depth === 0 ? 150 : (n.depth === 1 ? 130 : 118);
+    var lines = wrap(n.t, size, maxW);
+    var w = 26;
+    lines.forEach(function (l) { w = Math.max(w, textW(l, size) + 24); });
+    w = Math.min(w, maxW + 26);
+    var h = 18 + lines.length * (size + 4);
+    return { lines: lines, w: w, h: h, size: size };
+  }
+
+  function bboxOf(nodes) {
+    var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    nodes.forEach(function (n) {
+      var b = n.box || nodeBox(n);
+      x1 = Math.min(x1, n.x - b.w / 2); x2 = Math.max(x2, n.x + b.w / 2);
+      y1 = Math.min(y1, n.y - b.h / 2); y2 = Math.max(y2, n.y + b.h / 2);
+    });
+    var pad = 46;
+    return { x: x1 - pad, y: y1 - pad, w: (x2 - x1) + pad * 2, h: (y2 - y1) + pad * 2 };
+  }
+
+  /* ---------------- the screen ---------------- */
+  function vMap() {
+    if (!T.doc()) {
+      return '<div class="om-scroll"><div class="om-inner">' + U.topbar('خريطة ذهنية', 'من كتابك', {}) +
+        '<div class="om-hub-empty">' + ic('map') + '<span>الخريطة بتتبني من كتابك. ارفع PDF الأول.</span></div>' +
+        '<div class="om-gap"></div><button class="om-btn" data-a="go" data-to="import">ارفع كتابي</button></div></div>';
+    }
+    /* أول مرة: بتبني نفسها من الكتاب كله، مش تسيباه قدام شاشة فاضية */
+    if (!savedMap()) build(1, T.pageCount());
+    var m = savedMap();
+    var max = T.pageCount();
+    var h = '<div class="om-scroll"><div class="om-inner om-less">';
+    h += U.topbar('خريطة ذهنية', m ? ('من صفحة ' + S.ar(m.from) + ' لصفحة ' + S.ar(m.to)) : 'من كتابك', {
+      action: '<button class="om-iconbtn" data-a="go" data-to="hub" aria-label="المساحة">' + ic('map') + '</button>'
+    });
+
+    if (!m) {
+      h += '<div class="om-hub-empty">' + ic('map') + '<span>لسه مبنيتش الخريطة. اختار المدى اللي عايزه وابنيها من مصطلحات وجمل كتابك.</span></div>';
+      h += '<div class="om-gap"></div><button class="om-btn" data-a="mm-build">' + ic('spark') + 'ابني الخريطة من الكتاب كله</button>';
+      h += '<div class="om-gap-l"></div></div></div>';
+      return h;
+    }
+
+    var tree = m.tree;
+    var L = layout(tree);
+    L.nodes.forEach(function (n) { n.box = nodeBox(n); });
+    /* نافذة مقروءة على الموبايل: بنعرض حتة من الخريطة بحجم يتقرا، والباقي بالسحب والتقريب */
+    var WW = 470, HH = 610;
+    var vb = [-WW / 2, -HH / 2, WW, HH];
+
+    h += '<div class="om-mm-wrap"><svg class="om-mm" viewBox="' + vb.join(' ') + '"' +
+      ' preserveAspectRatio="xMidYMid meet" role="img" aria-label="خريطة ذهنية" dir="ltr"' +
+      ' onpointerdown="OMSTUDY.mmDown(event)" onpointermove="OMSTUDY.mmMove(event)"' +
+      ' onpointerup="OMSTUDY.mmUp(event)" onpointercancel="OMSTUDY.mmUp(event)" onwheel="OMSTUDY.mmWheel(event)">';
+    h += '<g id="om-mm-vp" transform="translate(' + view.x + ' ' + view.y + ') scale(' + view.k + ')">';
+
+    L.edges.forEach(function (e) {
+      var mx = (e.from.x + e.to.x) / 2, my = (e.from.y + e.to.y) / 2;
+      var dx = e.to.x - e.from.x, dy = e.to.y - e.from.y;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ox = (-dy / len) * (len * 0.14), oy = (dx / len) * (len * 0.14);
+      h += '<path d="M' + e.from.x + ' ' + e.from.y + ' Q' + (mx + ox) + ' ' + (my + oy) + ' ' + e.to.x + ' ' + e.to.y + '"' +
+        ' fill="none" stroke="' + e.color + '" stroke-opacity="' + (e.depth === 1 ? '0.55' : '0.32') + '"' +
+        ' stroke-width="' + (e.depth === 1 ? 2 : 1.3) + '" stroke-linecap="round"/>';
+    });
+
+    L.nodes.forEach(function (n) {
+      var b = n.box;
+      var ar = isAr(n.t);
+      var fill = n.depth === 0 ? 'rgba(245,179,51,0.18)' : hexA(n.color, n.depth === 1 ? 0.16 : 0.1);
+      var stroke = n.depth === 0 ? '#F5B333' : n.color;
+      h += '<g data-a="mm-node" data-v="' + n.id + '" style="cursor:pointer">' +
+        '<rect x="' + (n.x - b.w / 2) + '" y="' + (n.y - b.h / 2) + '" width="' + b.w + '" height="' + b.h + '"' +
+        ' rx="' + (n.depth === 0 ? 16 : 12) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-opacity="' +
+        (n.depth === 0 ? '0.95' : '0.7') + '" stroke-width="' + (n.depth === 0 ? 1.8 : 1.2) + '"/>';
+      var y0 = n.y - ((b.lines.length - 1) * (b.size + 4)) / 2 + b.size / 3;
+      b.lines.forEach(function (ln, i) {
+        h += '<text x="' + n.x + '" y="' + (y0 + i * (b.size + 4)) + '" text-anchor="middle"' +
+          ' direction="' + (ar ? 'rtl' : 'ltr') + '" font-family=\'' + FONT + '\'' +
+          ' font-size="' + b.size + '" font-weight="' + (n.depth === 0 ? 700 : 600) + '"' +
+          ' fill="' + (n.depth === 0 ? '#F5B333' : 'rgba(255,255,255,0.9)') + '">' + esc(ln) + '</text>';
+      });
+      if (n.kids) {
+        h += '<circle cx="' + (n.x + b.w / 2 - 7) + '" cy="' + (n.y - b.h / 2 + 7) + '" r="7" fill="' + stroke + '" fill-opacity="0.9"/>' +
+          '<text x="' + (n.x + b.w / 2 - 7) + '" y="' + (n.y - b.h / 2 + 10.5) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#10121A">' +
+          (n.open ? '−' : '+') + '</text>';
+      }
+      h += '</g>';
+    });
+    h += '</g></svg></div>';
+
+    h += '<div class="om-mm-bar">' +
+      '<button class="om-mini" data-a="mm-zoom" data-v="in">' + ic('plus') + 'قرّب</button>' +
+      '<button class="om-mini" data-a="mm-zoom" data-v="out">' + ic('minus') + 'بعّد</button>' +
+      '<button class="om-mini" data-a="mm-fit">' + ic('refresh') + 'ظبط</button>' +
+      '<button class="om-mini" data-a="mm-openall">' + ic('layers') + 'افتح الكل</button>' +
+      '</div>';
+    h += '<p class="om-hint om-mm-hint">اسحب بإصبعك تحرّك في الخريطة، وقرّب بإصبعين. اضغط على أي فرع يفتح أو يقفل اللي تحته.</p>';
+
+    if (png) {
+      h += '<div class="om-mm-png"><img src="' + png + '" alt="الخريطة كصورة">' +
+        '<div class="om-line-acts"><a class="om-mini" href="' + png + '" download="omnia-mindmap.png">' + ic('image') + 'نزّل الصورة</a>' +
+        '<button class="om-mini" data-a="mm-png-off">' + ic('close') + 'اقفل</button></div></div>';
+    }
+    h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="mm-shot">' + ic('image') + 'احفظ الخريطة صورة</button>';
+
+    /* المدى */
+    var from = m.from, to = m.to;
+    h += '<div class="om-card om-mm-range"><div class="om-card-t">المدى اللي بنيت منه</div>' +
+      '<div class="om-mm-inputs">' +
+      '<label>من صفحة<input type="number" id="om-mm-from" min="1" max="' + max + '" value="' + from + '"></label>' +
+      '<label>لصفحة<input type="number" id="om-mm-to" min="1" max="' + max + '" value="' + to + '"></label>' +
+      '</div>' +
+      '<button class="om-btn om-btn--sm" data-a="mm-rebuild">' + ic('refresh') + 'ابني الخريطة من المدى ده</button></div>';
+
+    var total = L.nodes.length;
+    h += '<p class="om-hint">' + S.ar(total) + ' عقدة من ' + S.ar((tree.kids || []).length) + ' فرع رئيسي، كلها من صفحات كتابك.</p>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+
+  function hexA(hex, a) {
+    var h = String(hex).replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+
+  /* ---------------- pan + pinch ---------------- */
+  function mmDown(e) {
+    moved = 0;
+    var tgt = e.target;
+    var hit = (tgt && tgt.closest) ? tgt.closest('g[data-a="mm-node"]') : null;
+    drag = { pts: {}, sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y, d0: 0, k0: view.k, hit: hit };
+    drag.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var el = e.currentTarget;
+    if (el && el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+  }
+  function mmMove(e) {
+    if (!drag) return;
+    drag.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(drag.pts);
+    if (ids.length >= 2) {
+      var a = drag.pts[ids[0]], b = drag.pts[ids[1]];
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (!drag.d0) { drag.d0 = d; drag.k0 = view.k; return; }
+      var k = Math.max(0.45, Math.min(4, drag.k0 * (d / drag.d0)));
+      view.k = k;
+      applyView();
+      return;
+    }
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+    view.x = drag.ox + dx;
+    view.y = drag.oy + dy;
+    applyView();
+  }
+  function mmUp(e) {
+    if (drag && drag.pts) delete drag.pts[e.pointerId];
+    var ids = drag && drag.pts ? Object.keys(drag.pts) : [];
+    if (ids.length) return;
+    var hit = drag && drag.hit;
+    var still = drag ? moved : 99;
+    drag = null;
+    /* النقرة بتتعامل هنا، لأن pointer capture بيحوّل الـ click نفسه للـ svg */
+    if (hit && still < 12) {
+      var id = hit.getAttribute('data-v');
+      moved = 50;
+      if (collapsed[id]) delete collapsed[id]; else collapsed[id] = 1;
+      rr();
+    }
+  }
+  function mmWheel(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var f = e.deltaY < 0 ? 1.12 : 0.89;
+    view.k = Math.max(0.45, Math.min(4, view.k * f));
+    applyView();
+  }
+  function applyView() {
+    var g = document.getElementById('om-mm-vp');
+    if (g) g.setAttribute('transform', 'translate(' + view.x + ' ' + view.y + ') scale(' + view.k + ')');
+  }
+  function fit() { view = { x: 0, y: 0, k: 1 }; applyView(); }
+
+  /* ---------------- export as an image ---------------- */
+  function shot() {
+    var svg = document.querySelector('.om-mm');
+    if (!svg) return;
+    var clone = svg.cloneNode(true);
+    var g = clone.querySelector('#om-mm-vp');
+    if (g) g.setAttribute('transform', 'translate(0 0) scale(1)');
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    var box = (clone.getAttribute('viewBox') || '0 0 800 600').split(/\s+/).map(Number);
+    /* الصورة بتطلع بالخريطة كلها، مش باللي ظاهر على الشاشة */
+    try {
+      var all = clone.querySelectorAll('g[data-a="mm-node"] rect');
+      var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      for (var i = 0; i < all.length; i++) {
+        var r = all[i];
+        var rx = +r.getAttribute('x'), ry = +r.getAttribute('y');
+        var rw = +r.getAttribute('width'), rh = +r.getAttribute('height');
+        x1 = Math.min(x1, rx); y1 = Math.min(y1, ry);
+        x2 = Math.max(x2, rx + rw); y2 = Math.max(y2, ry + rh);
+      }
+      if (x2 > x1) box = [x1 - 60, y1 - 60, (x2 - x1) + 120, (y2 - y1) + 120];
+    } catch (e) {}
+    var w = Math.max(320, Math.round(box[2])), h = Math.max(240, Math.round(box[3]));
+    clone.setAttribute('width', w);
+    clone.setAttribute('height', h);
+    var bg = '<rect x="' + box[0] + '" y="' + box[1] + '" width="' + w + '" height="' + h + '" fill="#10121A"/>';
+    clone.insertAdjacentHTML('afterbegin', bg);
+    var src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement('canvas');
+      c.width = w * 2;
+      c.height = h * 2;
+      var cx = c.getContext('2d');
+      cx.fillStyle = '#10121A';
+      cx.fillRect(0, 0, c.width, c.height);
+      cx.drawImage(img, 0, 0, c.width, c.height);
+      try { png = c.toDataURL('image/png'); } catch (e) { png = ''; }
+      rr();
+    };
+    img.onerror = function () { png = ''; rr(); };
+    img.src = src;
+  }
+
+  function rr() {
+    var sc = document.querySelector('.om-scroll');
+    var top = sc ? sc.scrollTop : 0;
+    if (window.Omnia) window.Omnia.render();
+    var ns = document.querySelector('.om-scroll');
+    if (ns && top) ns.scrollTop = top;
+  }
+
+  function act(n, v) {
+    switch (n) {
+      case 'mm-build': {
+        var t = build(1, T.pageCount());
+        collapsed = {};
+        fit();
+        png = '';
+        rr();
+        return true;
+      }
+      case 'mm-rebuild': {
+        var f = document.getElementById('om-mm-from');
+        var t2 = document.getElementById('om-mm-to');
+        var from = f ? parseInt(f.value, 10) || 1 : 1;
+        var to = t2 ? parseInt(t2.value, 10) || T.pageCount() : T.pageCount();
+        if (to < from) { var tmp = from; from = to; to = tmp; }
+        build(from, to);
+        collapsed = {};
+        fit();
+        png = '';
+        rr();
+        return true;
+      }
+      case 'mm-node': {
+        if (moved > 10) { moved = 0; return true; }
+        if (collapsed[v]) delete collapsed[v]; else collapsed[v] = 1;
+        rr();
+        return true;
+      }
+      case 'mm-zoom': view.k = Math.max(0.45, Math.min(4, view.k * (v === 'in' ? 1.25 : 0.8))); applyView(); return true;
+      case 'mm-fit': fit(); return true;
+      case 'mm-openall': collapsed = {}; rr(); return true;
+      case 'mm-shot': shot(); return true;
+      case 'mm-png-off': png = ''; rr(); return true;
+      default: return false;
+    }
+  }
+
+  /* خريطة حقيقية بدل قايمة النص القديمة */
+  U.map = vMap;
+  window.OMSTUDY = window.OMSTUDY || {};
+  window.OMSTUDY.mmDown = mmDown;
+  window.OMSTUDY.mmMove = mmMove;
+  window.OMSTUDY.mmUp = mmUp;
+  window.OMSTUDY.mmWheel = mmWheel;
+  var prevAct = window.OMSTUDY.act;
+  window.OMSTUDY.act = function (n, v) { return act(n, v) || (prevAct ? prevAct(n, v) : false); };
+  var prevView = window.OMSTUDY.view;
+  window.OMSTUDY.view = function (page) {
+    if (page === 'map') return vMap();
+    return prevView ? prevView(page) : null;
+  };
+})();
 /* أمنية — app shell, router and events */
 (function () {
   'use strict';
@@ -3255,6 +4488,7 @@ window.OMUI = (function () {
   /* ---------------- render ---------------- */
   function currentView() {
     var p = U.nav.page;
+    if (window.OMSTUDY) { var extra = window.OMSTUDY.view(p); if (extra) return extra; }
     if (p === 'wizard') return U.wizard();
     if (p === 'plan') return U.plan();
     if (p === 'timer') return U.timer();
@@ -3689,6 +4923,7 @@ window.OMUI = (function () {
   /* ---------------- actions ---------------- */
   function act(name, v, el) {
     var w = S.state.wizard;
+    if (window.OMSTUDY && window.OMSTUDY.act(name, v, el)) return;
 
     switch (name) {
       case 'back': navBack(); return;
@@ -4171,8 +5406,7 @@ window.OMUI = (function () {
     if (!t || t === app) return;
     var name = t.getAttribute('data-a');
     /* the markup navigates with data-to; data-v is the general value slot */
-    /* data-to is the older markup name; accept either so any markup works */
-    var v = t.getAttribute('data-v') || t.getAttribute('data-to');
+    var v = t.getAttribute('data-v');
     if (v == null) v = t.getAttribute('data-to');
     if (name === 'sheet-close' && e.target !== t) return;
     act(name, v, t);
