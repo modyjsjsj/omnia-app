@@ -983,12 +983,12 @@ select[data-bind] { width: 100%; background: rgba(255,255,255,.06); color: inher
 
 .om-hub-sec { margin: 24px 2px 10px; font-size: 13px; color: var(--muted); }
 .om-hub-empty {
-    display: flex; align-items: center; gap: 9px;
+    display: flex; align-items: flex-start; gap: 9px;
     padding: 14px 14px; border-radius: 16px;
     background: rgba(255, 255, 255, .03); border: 1px dashed var(--line-2);
     font-size: 12.5px; color: var(--muted);
 }
-.om-hub-empty svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.om-hub-empty svg { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 2px; }
 .om-hist { padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 8px; }
 .om-hist-t { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .om-hist-t b { font-size: 13.5px; font-weight: 700; }
@@ -1010,8 +1010,8 @@ select[data-bind] { width: 100%; background: rgba(255,255,255,.06); color: inher
     background: rgba(255, 255, 255, .05); border: 1px solid var(--line);
     font-size: 12.5px; overflow: hidden;
 }
-.om-less-pill b { font-weight: 600; white-space: nowrap; }
-.om-less-pill span { color: var(--gold-2); font-size: 11.5px; white-space: nowrap; }
+.om-less-pill b { flex: 0 0 auto; font-weight: 600; white-space: nowrap; }
+.om-less-pill span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--gold-2); font-size: 11.5px; white-space: nowrap; }
 
 .om-less-from { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .om-less-from b { color: var(--gold-2); font-size: 13px; }
@@ -1358,6 +1358,27 @@ label.om-sheet-row { cursor: pointer; }
         direction: ltr; text-align: left; font-family: ui-monospace, Menlo, monospace;
     }
 }
+
+/* عنوان قسم الجلسات + شات جديد، زي المرجع */
+.om-hub-sec--row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.om-hub-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1px solid var(--gold-line);
+}
+.om-hub-new svg { width: 13px; height: 13px; }
 /* أمنية — ستايل شاشات: كروت النهاردة، الامتحان، البحث، والخريطة الذهنية */
 
 /* ---------- أرقام وإحصاء ---------- */
@@ -1966,3 +1987,240 @@ label.om-sheet-row { cursor: pointer; }
     border-radius: 12px;
     padding: 10px 12px;
 }
+/* أمنية — شاشات الموديولات الخمسة (58) */
+
+.om-mod-chip {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 9px;
+    border-radius: 99px;
+    background: var(--card);
+    border: 1px solid var(--line);
+}
+
+.om-mod-card {
+    margin-top: 10px;
+    padding: 16px;
+    border-radius: var(--r-lg);
+    background: var(--card);
+    border: 1px solid var(--line);
+}
+.om-mod-title { text-align: start; margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+.om-mod-h { text-align: start; margin: 16px 0 6px; font-size: 14px; font-weight: 700; color: var(--gold); }
+.om-mod-ul { margin: 0; padding-inline-start: 18px; }
+.om-mod-ul li { text-align: start; font-size: 13px; line-height: 1.8; color: var(--ink-2); margin-bottom: 4px; }
+
+.om-mod-wait {
+    margin-top: 10px;
+    padding: 18px 16px;
+    border-radius: var(--r-lg);
+    background: var(--card);
+    border: 1px solid var(--line);
+    text-align: center;
+}
+.om-mod-wait p { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+
+.om-mod-tools {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+.om-mod-tools button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--ink-2);
+    padding: 7px 11px;
+    border-radius: 10px;
+    background: var(--card-2);
+}
+.om-mod-tools svg { width: 14px; height: 14px; }
+
+.om-mod-chip-hint { margin: 16px 0 8px; font-size: 12.5px; color: var(--muted); }
+
+/* ============ الكويز ============ */
+.om-qz-n { font-size: 11.5px; color: var(--muted); }
+.om-qz-q { text-align: start; margin: 6px 0 14px; font-size: 15px; font-weight: 700; line-height: 1.6; }
+.om-qz-o {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    text-align: start;
+    padding: 12px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink-2);
+}
+.om-qz-l { flex: 0 0 auto; font-weight: 700; color: var(--muted); direction: ltr; }
+.om-qz-ot { flex: 1 1 auto; }
+.om-qz-o--on { border-color: var(--gold-line); background: var(--gold-soft-2); color: var(--ink); }
+.om-qz-o--ok { border-color: rgba(67, 168, 116, .55); background: var(--green-soft); color: var(--ink); }
+.om-qz-o--bad { border-color: rgba(231, 112, 103, .55); background: var(--red-soft); color: var(--ink); }
+.om-qz-fb {
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+}
+.om-qz-fb--ok { background: var(--green-soft); color: var(--green); }
+.om-qz-fb--bad { background: var(--red-soft); color: var(--red); }
+.om-qz-why { text-align: start; margin: 8px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.om-qz-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 14px;
+}
+.om-qz-c { font-size: 12px; color: var(--muted); }
+
+.om-qz-res { text-align: center; }
+.om-qz-score { font-size: 22px; font-weight: 700; color: var(--gold); }
+.om-qz-state { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.om-qz-hint { margin: 10px 0 14px; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.om-qz-res .om-btn { width: 100%; }
+.om-qz-again { margin-top: 8px; }
+.om-qz-again .om-btn { width: 100%; }
+
+/* ============ الفلاش كارد ============ */
+.om-fc-n { font-size: 11.5px; color: var(--muted); text-align: center; }
+.om-fc-side {
+    margin-top: 12px;
+    padding: 18px 16px;
+    border-radius: 16px;
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    text-align: center;
+}
+.om-fc-side--back { border-color: var(--gold-line); background: var(--gold-soft-2); }
+.om-fc-k { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.om-fc-t { text-align: start; font-size: 14.5px; font-weight: 700; line-height: 1.7; }
+.om-fc-flip {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 11px;
+    border-radius: 14px;
+    font-size: 12.5px;
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1px solid var(--gold-line);
+}
+.om-fc-p { margin-top: 10px; font-size: 11px; color: var(--muted); text-align: center; }
+
+/* ============ المقالي ============ */
+.om-essay + .om-essay { margin-top: 14px; }
+.om-es-n { font-size: 11px; color: var(--gold); font-weight: 700; }
+.om-es-q { text-align: start; margin: 4px 0 12px; font-size: 15px; font-weight: 700; line-height: 1.6; }
+.om-es-h { margin: 12px 0 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); direction: ltr; text-align: start; }
+.om-es-sh { text-align: start; margin: 14px 0 4px; font-size: 13.5px; font-weight: 700; color: var(--gold); }
+.om-es-p { text-align: start; margin: 0 0 8px; font-size: 13px; line-height: 1.8; color: var(--ink-2); }
+.om-es-p2 { margin-top: 10px; font-size: 11px; color: var(--muted); }
+
+/* ============ نقاط الضعف ============ */
+.om-wk-card { margin-top: 12px; padding: 16px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); }
+.om-wk-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.om-wk-top b { font-size: 15px; }
+.om-wk-badge { font-size: 10.5px; font-weight: 700; color: var(--red); background: var(--red-soft); padding: 4px 9px; border-radius: 99px; }
+.om-wk-sub { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.om-wk-nums { display: flex; gap: 8px; margin-top: 14px; }
+.om-wk-nums--card { padding: 14px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); margin-top: 12px; }
+.om-wk-n { flex: 1 1 0; text-align: center; }
+.om-wk-n b { display: block; font-size: 17px; font-weight: 700; color: var(--gold); }
+.om-wk-n span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.om-wk-topic { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 12.5px; color: var(--ink-2); }
+.om-wk-more { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; padding: 11px 12px; border-radius: 12px; font-size: 12.5px; color: var(--gold); background: var(--gold-soft); }
+.om-wk-more svg { width: 15px; height: 15px; }
+.om-wk-hero { margin-top: 10px; padding: 18px 16px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); text-align: center; }
+.om-wk-hero-k { font-size: 11.5px; color: var(--muted); }
+.om-wk-hero-v { font-size: 34px; font-weight: 700; color: var(--gold); line-height: 1.2; }
+.om-wk-hero-s { font-size: 12.5px; color: var(--ink-2); }
+.om-wk-hint { margin: 0 0 10px; font-size: 11.5px; color: var(--muted); }
+.om-wk-page { margin-bottom: 10px; padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.om-wk-page-h b { font-size: 13.5px; }
+.om-wk-page-m { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.om-wk-page-a { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.om-wk-errs { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.om-wk-err { margin-bottom: 8px; }
+.om-wk-err b { display: block; font-size: 12.5px; font-weight: 700; text-align: start; }
+.om-wk-err span { display: block; font-size: 11.5px; color: var(--green); text-align: start; }
+.om-wk-reco { margin-top: 10px; padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--gold-line); display: flex; align-items: center; gap: 10px; }
+.om-wk-reco b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: var(--gold); background: var(--gold-soft); }
+.om-wk-reco span { font-size: 13px; font-weight: 600; }
+
+/* ============ التقدم ============ */
+.om-pg-hero { margin-top: 10px; padding: 16px; border-radius: var(--r-lg); background: linear-gradient(180deg, var(--gold-soft), transparent 70%), var(--card); border: 1px solid var(--gold-line); display: flex; align-items: center; gap: 14px; }
+.om-pg-ring { --v: 0; width: 78px; height: 78px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: var(--gold); background: conic-gradient(var(--gold) calc(var(--v) * 1%), rgba(255,255,255,.08) 0); position: relative; }
+.om-pg-ring::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--card); }
+.om-pg-ring > * { position: relative; z-index: 1; }
+.om-pg-ring--sm { width: 58px; height: 58px; font-size: 12.5px; }
+.om-pg-hero-t span { display: block; font-size: 11px; color: var(--gold-2); }
+.om-pg-hero-t b { display: block; font-size: 16px; margin-top: 2px; }
+.om-pg-hero-t em { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.om-pg-note { margin: -4px 2px 10px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.om-pg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.om-pg-stat { display: flex; align-items: center; gap: 9px; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.om-pg-stat-i { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 9px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); }
+.om-pg-stat-i svg { width: 15px; height: 15px; }
+.om-pg-stat b { display: block; font-size: 15px; font-weight: 700; }
+.om-pg-stat span { display: block; font-size: 10px; color: var(--muted); line-height: 1.35; }
+.om-pg-commit { margin-top: 12px; padding: 14px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--gold-line); }
+.om-pg-commit-h { display: flex; align-items: center; gap: 12px; }
+.om-pg-commit-h b { display: block; font-size: 13.5px; }
+.om-pg-commit-h span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.om-pg-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 12px; }
+.om-pg-bar i { display: block; height: 100%; border-radius: 99px; background: var(--gold); }
+.om-pg-bar-l { margin-top: 6px; font-size: 10.5px; color: var(--muted); }
+.om-pg-goal { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 12px; }
+.om-pg-goal-v { text-align: center; min-width: 76px; }
+.om-pg-goal-v b { display: block; font-size: 22px; font-weight: 700; }
+.om-pg-goal-v span { display: block; font-size: 10.5px; color: var(--muted); }
+.om-pg-save { width: 100%; margin-top: 12px; }
+.om-pg-saved { margin-top: 8px; font-size: 11px; color: var(--green); text-align: center; }
+.om-pg-card { padding: 14px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); }
+.om-pg-card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.om-pg-card-h b { font-size: 13px; }
+.om-pg-card-h span { font-size: 10.5px; color: var(--muted); }
+.om-pg-chart { display: flex; align-items: flex-end; gap: 6px; height: 96px; margin-top: 12px; }
+.om-pg-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 5px; }
+.om-pg-col i { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; background: rgba(255,255,255,.16); }
+.om-pg-col i.is-ok { background: var(--gold); }
+.om-pg-col span { font-size: 9.5px; color: var(--muted); }
+.om-pg-legend { display: flex; gap: 14px; margin-top: 10px; font-size: 10px; color: var(--muted); }
+.om-pg-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; background: rgba(255,255,255,.16); margin-inline-end: 4px; }
+.om-pg-legend i.is-ok { background: var(--gold); }
+.om-pg-days { margin-top: 12px; border-top: 1px solid var(--line); }
+.om-pg-day { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.om-pg-day-t { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.om-pg-day-t b { font-size: 12px; }
+.om-pg-day-t span { font-size: 11.5px; color: var(--gold-2); }
+.om-pg-day-s { margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+.om-pg-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 12px; }
+.om-pg-cell { aspect-ratio: 1; border-radius: 5px; background: rgba(255,255,255,.06); }
+.om-pg-cell--1 { background: rgba(212,166,58,.25); }
+.om-pg-cell--2 { background: rgba(212,166,58,.45); }
+.om-pg-cell--3 { background: rgba(212,166,58,.7); }
+.om-pg-cell--4 { background: var(--gold); }
+.om-pg-three { display: flex; gap: 8px; }
+.om-pg-three > div { flex: 1 1 0; padding: 12px 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+.om-pg-three b { display: block; font-size: 18px; font-weight: 700; color: var(--gold); }
+.om-pg-three span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.om-pg-empty { margin-top: 8px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px dashed var(--line-2); font-size: 11.5px; color: var(--muted); }
+.om-pg-subj { padding: 14px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); }
+.om-pg-subj-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.om-pg-subj-h b { font-size: 13.5px; }
+.om-pg-subj-h span { font-size: 10.5px; color: var(--muted); }
+.om-pg-subj-p { margin-top: 10px; display: flex; align-items: baseline; gap: 6px; }
+.om-pg-subj-p b { font-size: 22px; font-weight: 700; color: var(--gold); }
+.om-pg-subj-p span { font-size: 10.5px; color: var(--muted); }
+.om-pg-subj-m { margin-top: 4px; font-size: 11.5px; color: var(--ink-2); }
