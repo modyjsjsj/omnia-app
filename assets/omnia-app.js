@@ -47,8 +47,9 @@ window.OMS = (function () {
       answers: {},
       learned: {},
       scores: [],
-      ai: { key: '', log: [], model: '', models: [] },
-      ui: { wall: 'default', wallSrc: '', page: null, paste: '', busy: '', pdfErr: '' },
+      ai: { key: '', log: [], model: '', models: [], voice: '', status: null },
+      ui: { wall: 'default', wallSrc: '', page: null, paste: '', busy: '', pdfErr: '', sources: 1, notify: 0, seenIntro: 0 },
+      days: {},
       timer: null,
       srs: { key: '', cards: {} },
       saved: [],
@@ -267,6 +268,38 @@ window.OMS = (function () {
 
   function isLearned(n) { return !!state.learned[n]; }
 
+  /* ---------- أيام المذاكرة والسلسلة ---------- */
+  function dayKey(d) {
+    var x = d || new Date();
+    var m = x.getMonth() + 1, dd = x.getDate();
+    return x.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd;
+  }
+  function touchDay() {
+    if (!state.days) state.days = {};
+    var k = dayKey();
+    state.days[k] = (state.days[k] || 0) + 1;
+    save();
+  }
+  function streak() {
+    var days = state.days || {};
+    var n = 0, d = new Date();
+    if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);   /* النهاردة لسه ما بدأش: بنحسب من إمبارح */
+    while (days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  /* أصوات الجهاز المتاحة */
+  function listVoices() {
+    var out = [];
+    try {
+      var v = (window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+      v.forEach(function (x) {
+        if (!x || !x.lang) return;
+        out.push({ name: x.name, lang: x.lang });
+      });
+    } catch (e) {}
+    return out;
+  }
+
   function selectedPages(w) {
     var max = pagesMax(w);
     var from = Math.max(1, Math.min(w.from, w.to, max));
@@ -407,6 +440,7 @@ window.OMS = (function () {
     var m = state.marks[page] || { right: 0, wrong: 0 };
     if (ok) m.right++; else m.wrong++;
     state.marks[page] = m;
+    touchDay();
   }
 
   function stats() {
@@ -752,6 +786,10 @@ window.OMS = (function () {
     load: load,
     save: save,
     hasKey: hasKey,
+    touchDay: touchDay,
+    streak: streak,
+    dayKey: dayKey,
+    listVoices: listVoices,
     keyState: keyState,
     setKey: setKey,
     cleanKey: cleanKey,
@@ -1727,6 +1765,10 @@ window.OMSRS = (function () {
   /* صوت الجهاز نفسه: عربي للنص العربي وإنجليزي للنص الإنجليزي */
   function pickVoice(ar) {
     var v = voices(), i;
+    var chosen = (S.state.ai && S.state.ai.voice) ? String(S.state.ai.voice) : '';
+    if (chosen && chosen !== 'gemini') {
+      for (i = 0; i < v.length; i++) if (v[i].name === chosen) return v[i];
+    }
     var want = ar ? /^ar(\b|-|_)/i : /^en(\b|-|_)/i;
     for (i = 0; i < v.length; i++) {
       var lang = String(v[i].lang || '');
@@ -1766,6 +1808,7 @@ window.OMSRS = (function () {
   }
   function speakText(text, opts) {
     opts = opts || {};
+    if (S.state.ai && S.state.ai.voice === 'gemini') opts.model = true;
     stopSpeak();
     var body = String(text || '').trim();
     if (!body) return { ok: false, why: 'empty' };
@@ -2331,6 +2374,17 @@ window.OMUI = (function () {
       '</p></div></div>';
 
     h += '<div class="om-homebody">';
+
+    /* أول مرة: بطاقة بتوريه إزاي يبدأ، زي ما التطبيق اللي شافه بيعمل */
+    if (!S.state.ui.seenIntro) {
+      h += '<div class="om-card om-first"><div class="om-first-h">' + ic('spark') + '<b>أول جلسة مذاكرة</b></div>' +
+        '<p class="om-hint">حوّل كتابك لجلسة مذاكرة. إنت اللي بتختار كل حاجة، ومفيش حاجة بتتبعت لوحدها.</p>' +
+        '<div class="om-pc-btns"><button class="om-btn om-btn--sm" data-a="go" data-to="import">وريني إزاي</button>' +
+        '<button class="om-btn om-btn--sm om-btn--ghost" data-a="seen-intro">بعدين</button></div></div>';
+    }
+    if (S.streak() > 0) {
+      h += '<div class="om-streak">' + ic('spark') + '<b>' + S.ar(S.streak()) + '</b><span>يوم ورا بعض</span></div>';
+    }
 
     if (plan) {
       var ps = S.planStats(plan);
@@ -2940,9 +2994,7 @@ window.OMUI = (function () {
     h += '<div class="om-scroll"><div class="om-inner">';
     h += topbar(q.mode === 'page' ? 'كويز صفحة ' + S.ar(q.page) : 'كويز الفصل',
       'سؤال ' + U.ltr(S.ar(q.i + 1) + ' / ' + S.ar(q.list.length)), {
-      htmlSub: true,
-      noBack: true,
-      action: '<button class="om-iconbtn" data-a="quiz-exit" aria-label="خروج">' + ic('close') + '</button>'
+      htmlSub: true
     });
     h += '<div class="om-q">';
     h += '<div class="om-track" style="margin-bottom:14px"><div class="om-fill" style="width:' + Math.round((q.i / q.list.length) * 100) + '%"></div></div>';
@@ -3044,6 +3096,25 @@ window.OMUI = (function () {
     }
     return 'المفتاح محفوظ على جهازك. دوس "احفظ واختبر المفتاح" وأنا أقولك يشتغل ولا لأ.';
   }
+  /* أصوات الجهاز + صوت Gemini، اللي يختاره هو */
+  function voiceOpts() {
+    var list = S.listVoices();
+    var cur = (S.state.ai && S.state.ai.voice) || '';
+    var ar = list.filter(function (v) { return /^ar(\b|-|_)/i.test(v.lang); });
+    var rest = list.filter(function (v) { return !/^ar(\b|-|_)/i.test(v.lang); });
+    var html = '<option value=""' + (cur === '' ? ' selected' : '') + '>تلقائي (أفضل صوت على الجهاز)</option>';
+    ar.concat(rest).forEach(function (v) {
+      html += '<option value="' + esc(v.name) + '"' + (cur === v.name ? ' selected' : '') + '>' + esc(v.name) + ' — ' + esc(v.lang) + '</option>';
+    });
+    html += '<option value="gemini"' + (cur === 'gemini' ? ' selected' : '') + '>صوت Gemini (أوضح، محتاج مفتاح)</option>';
+    return { html: html, count: list.length, ar: ar.length };
+  }
+  function voiceLine(vs) {
+    if (vs.ar) return 'جهازك فيه ' + S.ar(vs.ar) + ' صوت عربي. الصوت التلقائي بيختار الأنسب للنص.';
+    if (vs.count) return 'جهازك فيه أصوات بس مفيش صوت عربي مثبت. لو ضفت مفتاح، صوت Gemini بيقرا العربي أوضح.';
+    return 'جهازك مش فيه أصوات متاحة للمتصفح ده. لو ضفت مفتاح، صوت Gemini بيشتغل بدالها.';
+  }
+
   /* رد جوجل نفسه، من غير المفتاح: كود الحالة واسم الخطأ ورسالته */
   function keyDetails() {
     var st = S.state;
@@ -3078,6 +3149,20 @@ window.OMUI = (function () {
       (S.hasKey() ? '<button class="om-btn om-btn--sm om-btn--ghost om-btn--flat" data-a="clear-key">امسحه</button>' : '') +
       '</div>' +
       (S.storageOk() ? '' : '<p class="om-hint om-hint--tight">المتصفح مليان ومش قادر يحفظ كل حاجة. امسح صورة الخريطة أو جرّب كتاب أصغر، ومفتاحك محفوظ بره البيانات دي.</p>') +
+      '</div></div>';
+
+    var vs = voiceOpts();
+    h += '<div class="om-set-sec"><div class="om-set-h">الصوت</div><div class="om-card">' +
+      '<p class="om-hint om-hint--tight">' + esc(voiceLine(vs)) + '</p>' +
+      '<div class="om-field"><label>صوت القراءة</label><select data-bind="aivoice">' + vs.html + '</select></div>' +
+      '<div class="om-pc-btns"><button class="om-btn om-btn--sm om-btn--ghost" data-a="voice-try">' + ic('volume') + 'جرّب الصوت</button></div>' +
+      '</div></div>';
+
+    h += '<div class="om-set-sec"><div class="om-set-h">الشرح والتنبيهات</div><div class="om-card">' +
+      '<div class="om-rev-r"><span>مصادر الإجابة<br><i class="om-hint">بيوريك الصفحة اللي الكلام منها</i></span>' +
+      '<button class="om-mini" data-a="toggle-sources">' + (st.ui.sources !== 0 ? 'مفعّل' : 'مقفول') + '</button></div>' +
+      '<div class="om-rev-r"><span>تنبيهات المذاكرة<br><i class="om-hint">إشعار لما جلسة التركيز تخلص</i></span>' +
+      '<button class="om-mini" data-a="toggle-notify">' + (st.ui.notify ? 'مفعّل' : 'مقفول') + '</button></div>' +
       '</div></div>';
 
     h += '<div class="om-set-sec"><div class="om-set-h">الخلفية</div><div class="om-card">' +
@@ -3272,7 +3357,8 @@ window.OMUI = (function () {
     { id: 'solve', ic: 'page', t: 'حلّ سؤال', d: 'سؤال مقالي وإجابة نموذجية', page: 'solve' },
     { id: 'flash', ic: 'cards', t: 'فلاش كاردز', d: 'مصطلحات كتابك على كروت', page: 'flash' },
     { id: 'map', ic: 'map', t: 'خريطة ذهنية', d: 'حوّل صفحاتك لأفكار مترابطة', page: 'map' },
-    { id: 'weak', ic: 'chart', t: 'نقاط الضعف', d: 'أخطاءك على صفحاتها', page: 'weak' }
+    { id: 'weak', ic: 'chart', t: 'نقاط الضعف', d: 'أخطاءك على صفحاتها', page: 'weak' },
+    { id: 'progress', ic: 'chart', t: 'تقدمي', d: 'أرقامك مع الوقت', page: 'progress' }
   ];
 
   function vHub() {
@@ -3424,7 +3510,7 @@ window.OMUI = (function () {
 
     h += '<div class="om-scroll"><div class="om-inner om-less">';
     h += headPill(1, 'شرح تفصيلي', 'جلسة ' + S.ar(s.i));
-    h += '<div class="om-less-from"><span>بتقرأ من صفحة</span> <b>' + ltr(S.ar(pn)) + '</b></div>';
+    if (S.state.ui.sources !== 0) h += '<div class="om-less-from"><span>بتقرأ من صفحة</span> <b>' + ltr(S.ar(pn)) + '</b></div>';
     h += '<div class="om-less-bar"><div class="om-less-fill" style="width:' + Math.round(((pages.indexOf(pn) + 1) / pages.length) * 100) + '%"></div></div>';
 
     if (!S.hasKey()) h += noKeyLine('الشرح بالعربي سطر بسطر');
@@ -3731,9 +3817,7 @@ window.OMUI = (function () {
     h += '<div class="om-scroll"><div class="om-inner">';
     h += U.topbar(q.mode === 'page' ? 'كويز صفحة ' + S.ar(q.page) : 'كويز من كتابك',
       'سؤال ' + U.ltr(S.ar(q.i + 1) + ' / ' + S.ar(q.list.length)), {
-      htmlSub: true,
-      noBack: true,
-      action: '<button class="om-iconbtn" data-a="quiz-exit" aria-label="خروج">' + ic('close') + '</button>'
+      htmlSub: true
     });
     h += '<div class="om-q">';
     h += '<div class="om-track" style="margin-bottom:14px"><div class="om-fill" style="width:' + Math.round((q.i / q.list.length) * 100) + '%"></div></div>';
@@ -4000,6 +4084,42 @@ window.OMUI = (function () {
     return h;
   }
 
+  /* ================= تقدمي ================= */
+  function vProgress() {
+    var st = S.state;
+    var total = T.pageCount();
+    var learned = Object.keys(st.learned || {}).length;
+    var seen = Object.keys(st.marks || {}).length;
+    var right = 0, wrong = 0;
+    Object.keys(st.marks || {}).forEach(function (p) {
+      right += (st.marks[p] && st.marks[p].right) || 0;
+      wrong += (st.marks[p] && st.marks[p].wrong) || 0;
+    });
+    var acc = (right + wrong) ? Math.round(right * 100 / (right + wrong)) : 0;
+    var cards = (window.OMSRS && window.OMSRS.cards) ? window.OMSRS.cards().length : 0;
+    var pct = total ? Math.round(learned * 100 / total) : 0;
+    var str = S.streak();
+    var h = '';
+    h += '<div class="om-scroll"><div class="om-inner">';
+    h += U.topbar('تقدمي', 'أرقامك مع الوقت، كلها من جهازك');
+    h += '<div class="om-card om-stcard">' +
+      '<div class="om-st"><b>' + S.ar(pct) + '%</b><span>من الكتاب</span></div>' +
+      '<div class="om-st"><b>' + S.ar(str) + '</b><span>أيام ورا بعض</span></div>' +
+      '<div class="om-st"><b>' + S.ar(acc) + '%</b><span>دقة الكويز</span></div></div>';
+    h += '<div class="om-pgsec-h">اللي عملته</div>';
+    h += '<div class="om-card">' +
+      '<div class="om-rev-r"><span>صفحات خلصتها</span><b>' + S.ar(learned) + ' من ' + S.ar(total) + '</b></div>' +
+      '<div class="om-rev-r"><span>صفحات اتسألت عليها</span><b>' + S.ar(seen) + '</b></div>' +
+      '<div class="om-rev-r"><span>أسئلة صح / غلط</span><b>' + S.ar(right) + ' / ' + S.ar(wrong) + '</b></div>' +
+      '<div class="om-rev-r"><span>كروت المراجعة</span><b>' + S.ar(cards) + '</b></div>' +
+      '<div class="om-rev-r"><span>جلسات محفوظة</span><b>' + S.ar((st.hist || []).length) + '</b></div>' +
+      '<div class="om-rev-r"><span>أسطر محفوظة</span><b>' + S.ar((st.saved || []).length) + '</b></div>' +
+      '</div>';
+    h += '<div class="om-gap"></div><button class="om-btn om-btn--ghost" data-a="go" data-to="weak">شوف نقاط الضعف</button>';
+    h += '<div class="om-gap-l"></div></div></div>';
+    return h;
+  }
+  U.progress = vProgress;
   U.hub = vHub;
   U.session = vSession;
   U.importView = vImport;
@@ -4104,7 +4224,7 @@ window.OMUI = (function () {
 
     if (srs.done) {
       var d = '<div class="om-scroll"><div class="om-inner">';
-      d += U.topbar('خلصت المراجعة', S.ar(srs.right) + ' صح من ' + S.ar(srs.right + srs.wrong), { noBack: true });
+      d += U.topbar('خلصت المراجعة', S.ar(srs.right) + ' صح من ' + S.ar(srs.right + srs.wrong), {});
       d += '<div class="om-card om-stcard">' +
         '<div class="om-st"><b>' + S.ar(srs.right) + '</b><span>فاكرها</span></div>' +
         '<div class="om-st"><b>' + S.ar(srs.wrong) + '</b><span>نسيتها</span></div>' +
@@ -4120,10 +4240,7 @@ window.OMUI = (function () {
     if (!c) { srs = null; return vSrs(); }
     var pct = Math.round((srs.i / srs.list.length) * 100);
     var v = '<div class="om-scroll"><div class="om-inner">';
-    v += U.topbar('مراجعة الكروت', 'كارت ' + S.ar(srs.i + 1) + ' من ' + S.ar(srs.list.length), {
-      noBack: true,
-      action: '<button class="om-iconbtn" data-a="srs-exit" aria-label="خروج">' + ic('close') + '</button>'
-    });
+    v += U.topbar('مراجعة الكروت', 'كارت ' + S.ar(srs.i + 1) + ' من ' + S.ar(srs.list.length), {});
     v += '<div class="om-track"><div class="om-fill" style="width:' + pct + '%"></div></div>';
     v += '<div class="om-q-card"><span class="om-q-tag">صفحة ' + S.ar(c.page) + '</span>' +
       '<div class="om-q-text">' + ltr(esc(c.t)) + '</div>' +
@@ -4196,7 +4313,7 @@ window.OMUI = (function () {
     if (e.done) {
       var sc = R.examScore(e);
       var pct = Math.round((sc.right / Math.max(1, sc.total)) * 100);
-      h += U.topbar('نتيجة الامتحان', S.ar(sc.right) + ' من ' + S.ar(sc.total), { noBack: true });
+      h += U.topbar('نتيجة الامتحان', S.ar(sc.right) + ' من ' + S.ar(sc.total), {});
       h += '<div class="om-card om-stcard">' +
         '<div class="om-st"><b>' + S.ar(pct) + '%</b><span>النتيجة</span></div>' +
         '<div class="om-st"><b>' + S.ar(sc.right) + '</b><span>صح</span></div>' +
@@ -4223,10 +4340,7 @@ window.OMUI = (function () {
       return h;
     }
 
-    h += U.topbar('امتحان تجريبي', 'سؤال ' + S.ar(e.list.length), {
-      noBack: true,
-      action: '<button class="om-iconbtn" data-a="exam-exit" aria-label="خروج">' + ic('close') + '</button>'
-    });
+    h += U.topbar('امتحان تجريبي', 'سؤال ' + S.ar(e.list.length), {});
     h += '<div class="om-exam-timer"><span class="om-exam-l" id="om-exam-left">' + mmss(e.deadline - Date.now()) + '</span><span>فاضل</span></div>';
     e.list.forEach(function (q, qi) {
       h += '<div class="om-q-card"><span class="om-q-tag">سؤال ' + S.ar(qi + 1) + ' • صفحة ' + S.ar(q.page) + '</span>' +
@@ -4361,7 +4475,7 @@ window.OMUI = (function () {
       case 'srs-flip': if (srs) { srs.flip = true; rr(); } return true;
       case 'srs-right': srsGrade(true); return true;
       case 'srs-wrong': srsGrade(false); return true;
-      case 'srs-exit': srs = null; voiceMsg = ''; voiceErr = ''; rr(); return true;
+      case 'srs-exit': srs = null; voiceMsg = ''; voiceErr = ''; if (window.Omnia) window.Omnia.go('hub', { replace: true }); else rr(); return true;
 
       case 'exam-min': S.state.examMinutes = +v || 15; S.save(); rr(); return true;
       case 'exam-start': {
@@ -4389,7 +4503,8 @@ window.OMUI = (function () {
         return true;
       }
       case 'exam-again': S.state.exam = null; S.save(); rr(); return true;
-      case 'exam-exit': S.state.exam = null; S.save(); stopTick(); if (window.Omnia) window.Omnia.go('hub'); return true;
+      case 'exam-exit': stopTick(); if (window.Omnia) window.Omnia.go('hub', { replace: true }); return true;
+      case 'exam-close': S.state.exam = null; S.save(); stopTick(); if (window.Omnia) window.Omnia.go('hub', { replace: true }); return true;
 
       case 'search-go': {
         var el = document.getElementById('om-search-input');
@@ -4915,7 +5030,8 @@ window.OMUI = (function () {
   var app = null;
   var rootEl = null;
   var ticker = null;
-  var history = [];
+  var backStack = [];   /* احتياطي لو المتصفح مش بيدعم pushState */
+  var realHist = 0;     /* كام شاشة دخلناها في تاريخ المتصفح نفسه */
 
   /* ---------------- wall ---------------- */
   function applyWall() {
@@ -4945,6 +5061,7 @@ window.OMUI = (function () {
     if (p === 'map') return U.map();
     if (p === 'settings') return U.settings();
     if (p === 'hub') return U.hub();
+    if (p === 'progress') return U.progress();
     if (p === 'session') return U.session();
     if (p === 'import') return U.importView();
     if (p === 'lesson') return U.lesson();
@@ -4975,10 +5092,22 @@ window.OMUI = (function () {
     return '<input type="file" accept="application/pdf,.pdf,application/x-pdf" id="om-bookfile" class="om-filehide" aria-label="اختار ملف PDF">';
   }
 
+  /* تاريخ المتصفح نفسه: زر الرجوع في أندرويد وإيماءة الرجوع في المتصفح يمشوا في شاشات التطبيق */
+  function pushPage(page) {
+    try {
+      window.history.pushState({ omPage: page }, '', '#' + page);
+      realHist++;
+    } catch (e) {
+      backStack.push(page);
+      if (backStack.length > 20) backStack.shift();
+    }
+  }
+
   function go(page, opts) {
     opts = opts || {};
-    if (U.nav.page !== page) history.push({ page: U.nav.page, sheet: U.nav.sheet });
-    if (history.length > 20) history.shift();
+    if (opts.replace) {
+      try { window.history.replaceState({ omPage: page }, '', '#' + page); } catch (e) {}
+    } else if (U.nav.page !== page && !opts.noHist) pushPage(page);
     U.nav.page = page;
     U.nav.sheet = null;
     render();
@@ -5140,14 +5269,40 @@ window.OMUI = (function () {
   }
 
   function navBack() {
+    /* قايمة أو شيت مفتوح: أول رجوع بيقفلها */
     if (U.nav.sheet) { U.nav.sheet = null; render(true); return; }
-    var prev = history.pop();
-    if (prev) {
-      U.nav.page = prev.page;
+    /* نص الخطة: رجوع خطوة لورا مش خروج من الشاشة */
+    if (U.nav.page === 'wizard' && S.state.wizard && S.state.wizard.step > 1) {
+      S.state.wizard.step = Math.max(1, S.state.wizard.step - 1);
+      S.save(); render(); scrollToStep(S.state.wizard.step);
+      return;
+    }
+    /* جوه كويز أو مراجعة أو امتحان: الرجوع بيخرج للهَب، زي زر الإغلاق بالظبط */
+    if (U.nav.page === 'quiz') { act('quiz-exit'); return; }
+    if (U.nav.page === 'srs') { act('srs-exit'); return; }
+    if (U.nav.page === 'exam') { act('exam-exit'); return; }
+    if (realHist > 0) { realHist--; try { window.history.back(); return; } catch (e) {} }
+    var prev = backStack.pop();
+    if (prev) { U.nav.page = prev; render(); return; }
+    U.nav.page = 'home';
+    render();
+  }
+
+  /* زر الرجوع في الجهاز أو إيماءة المتصفح */
+  function onPop(e) {
+    var st = (e && e.state) || {};
+    if (realHist > 0) realHist--;
+    if (U.nav.sheet) {
+      /* الرجوع الأول بيقفل الشيت وبيفضل على نفس الشاشة */
+      U.nav.sheet = null;
+      pushPage(U.nav.page || 'home');
       render();
       return;
     }
-    U.nav.page = 'home';
+    if (U.nav.page === 'quiz') { act('quiz-exit'); return; }
+    if (U.nav.page === 'srs') { act('srs-exit'); return; }
+    if (U.nav.page === 'exam') { act('exam-exit'); return; }
+    U.nav.page = st.omPage || 'home';
     render();
   }
 
@@ -5578,8 +5733,11 @@ window.OMUI = (function () {
         }
         render(); return;
       case 'quiz-exit':
+        /* الرجوع من الكويز مش بيرمي إجاباته: بنرجع للهَب والكويز زي ما هو */
+        go('hub', { replace: true }); return;
+      case 'quiz-close':
         U.setQuiz(null);
-        go('weak'); return;
+        go('hub', { replace: true }); return;
       case 'quiz-again':
         U.startQuiz({ mode: 'all' });
         render(); return;
@@ -5611,6 +5769,32 @@ window.OMUI = (function () {
         S.checkKey().then(function () { S.state.ai.checking = false; S.save(); render(true); });
         return;
       }
+      case 'toggle-sources':
+        S.state.ui.sources = (S.state.ui.sources === 0) ? 1 : 0;
+        S.save(); render(true); return;
+      case 'toggle-notify': {
+        var want = !S.state.ui.notify;
+        S.state.ui.notify = want ? 1 : 0;
+        S.save();
+        if (want && window.Notification) {
+          try {
+            if (Notification.permission === 'granted') {
+              new Notification('أمنية', { body: 'التنبيهات شغالة. هقولك لما جلسة التركيز تخلص.' });
+            } else if (Notification.permission !== 'denied') {
+              Notification.requestPermission();
+            }
+          } catch (e) {}
+        }
+        render(true); return;
+      }
+      case 'voice-try': {
+        var vt = 'ده صوت القراءة في أمنية. لو مش واضح، جرّب صوت تاني من القايمة.';
+        if (window.OMSTUDY && OMSTUDY.listen) OMSTUDY.listen(vt);
+        return;
+      }
+      case 'seen-intro':
+        S.state.ui.seenIntro = 1;
+        S.save(); render(true); return;
       case 'clear-key':
         S.setKey('');
         S.state.ai.checking = false;
@@ -5882,6 +6066,7 @@ window.OMUI = (function () {
     else if (bind === 'start') { w.start = el.value || '18:00'; }
     else if (bind === 'end') { w.end = el.value || '21:00'; }
     else if (bind === 'aikey') { S.state.ai.key = S.cleanKey(el.value); S.state.ai.status = null; }
+    else if (bind === 'aivoice') { S.state.ai.voice = el.value || ''; }
     else if (bind === 'sumfrom') { var sm = U.sumState(); var mx3 = S.pagesMax(S.state.wizard); sm.from = Math.max(1, Math.min(mx3, parseInt(el.value, 10) || 1)); if (sm.to < sm.from) sm.to = sm.from; }
     else if (bind === 'sumto') { var sm2 = U.sumState(); var mx4 = S.pagesMax(S.state.wizard); sm2.to = Math.max(1, Math.min(mx4, parseInt(el.value, 10) || 1)); if (sm2.from > sm2.to) sm2.from = sm2.to; }
     else if (bind === 'solveq') { U.solveState().q = el.value; }
@@ -5942,6 +6127,12 @@ window.OMUI = (function () {
     app = el.querySelector('.om-app');
     applyWall();
     U.nav.page = 'home';
+    /* زر الرجوع في الجهاز وإيماءة المتصفح */
+    try { window.history.replaceState({ omPage: 'home' }, '', '#home'); } catch (e) {}
+    if (!window.__omPop) {
+      window.__omPop = true;
+      window.addEventListener('popstate', onPop);
+    }
     render();
     app.addEventListener('click', onClick);
     app.addEventListener('input', onInput);

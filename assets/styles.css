@@ -861,6 +861,16 @@
 .om-det pre { direction: ltr; text-align: left; unicode-bidi: plaintext; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px; line-height: 1.55; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08);
   border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; }
+
+.om-first { margin: 0 0 14px; }
+.om-first-h { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 6px; }
+.om-first-h svg { width: 18px; height: 18px; color: #F5B333; }
+.om-streak { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 6px 12px;
+  border-radius: 999px; background: rgba(245,179,51,.12); color: #F5B333; font-size: 13px; }
+.om-streak svg { width: 14px; height: 14px; }
+.om-streak b { font-size: 15px; }
+select[data-bind] { width: 100%; background: rgba(255,255,255,.06); color: inherit; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: 12px; font: inherit; }
 /* ---- the book page itself ---- */
 .om-pageimg {
     margin: 4px 0 14px; border-radius: 16px; overflow: hidden;
