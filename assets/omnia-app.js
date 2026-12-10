@@ -674,6 +674,97 @@ window.OMS = (function () {
     absUrl: absUrl
   };
 })();
+/* أمنية — نص عربي جاي من PDF: الحروف بتيجي في صور العرض (presentation forms)
+   وبترتيب بصري مقلوب. الموديول ده بيرجّع السطر لشكله المنطقي قبل أي حاجة تانية. */
+window.OMAR = (function () {
+  'use strict';
+  var MARKS = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g;
+  var AR = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  var ARG = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+  var PRES = /[\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  var RUNSRC = '[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0640]';
+  var RUN = new RegExp(RUNSRC + '+');
+  var NOTRUN = new RegExp('[^' + RUNSRC.slice(1) + ']+');
+  var MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«' };
+  var STOP = ('من في على إلى الى عن مع هذا هذه ذلك تلك التي الذي هو هي هما كان كانت يكون تكون أن ان لا ما ثم أو او كل بين بعد قبل عند حتى قد لم لن هناك كما لكن حيث وهو وهي ال').split(' ');
+
+  function strip(s) { return String(s == null ? '' : s).replace(MARKS, ''); }
+  function norm(s) {
+    var t = strip(s);
+    try { return t.normalize('NFKC'); } catch (e) { return t; }
+  }
+  function hasArabic(s) { return AR.test(String(s || '')); }
+  function toLatinDigits(s) {
+    return String(s).replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); });
+  }
+  function unvisual(s) {
+    var str = String(s), parts = [], m;
+    var re = new RegExp(RUNSRC + '+|[^' + RUNSRC.slice(1) + ']+', 'g');
+    while ((m = re.exec(str))) parts.push(m[0]);
+    var out = [];
+    parts.slice().reverse().forEach(function (p) {
+      if (RUN.test(p)) out.push(p.split('').reverse().join(''));
+      else out.push(p.replace(/[()\[\]{}<>«»]/g, function (c) { return MIRROR[c] || c; }));
+    });
+    return out.join('');
+  }
+  /* كلمات شايعة بالعربي: لو السطر في ترتيب القراءة بتظهر، ولو مقلوب بتبقى مقلوبة */
+  var COMMON = ['هو ', 'هي ', 'التي', 'الذي', 'في ', 'من ', 'على ', 'يجب', 'هذه', 'كل ', 'بين ', 'وهو', 'أن ', 'إلى ', 'عن ', 'مع ', 'قد ', 'لا ', 'ما ', 'كان'];
+  function score2(s) {
+    var t = ' ' + String(s).replace(/\s+/g, ' ') + ' ';
+    var n = 0;
+    COMMON.forEach(function (w) { if (t.indexOf(w) >= 0) n++; });
+    return n;
+  }
+  function score(s) {
+    var n = 0;
+    String(s).split(/\s+/).forEach(function (x) {
+      var t = x.replace(/[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g, '');
+      if (!t) return;
+      if (STOP.indexOf(t) >= 0) n += 3;
+      if (t.length > 3 && t.slice(0, 2) === 'ال') n += 3;
+      if (/(ات|ون|ين|ة|ه)$/.test(t)) n += 1;
+    });
+    return n;
+  }
+  /* نص ملزوق أو جاي جاهز: بنظبط الحروف بس، من غير قلب ترتيب */
+  function fixLine(line) {
+    var raw = strip(line);
+    if (!hasArabic(raw)) return toLatinDigits(String(raw).replace(/\s+/g, ' ').trim());
+    return toLatinDigits(norm(raw)).replace(/\s+/g, ' ').trim();
+  }
+  /* سطر من PDF: القطع بتيجي بترتيب الشاشة من الشمال لليمين، وكل قطعة نصها منطقي.
+     فبنقلب ترتيب القطع (مش حروفها). ولو ده طلع أضعف من قلب السطر كله، بنمشي على
+     اللي نصه أشبه بعربي سليم. */
+  function fixRow(parts) {
+    var joined = parts.map(function (p) { return strip(p.s); }).join('');
+    if (!hasArabic(joined)) return toLatinDigits(joined.replace(/\s+/g, ' ').trim());
+    var n = norm(joined);
+    var ar = (n.match(ARG) || []).length;
+    var lat = (n.match(/[A-Za-z]/g) || []).length;
+    if (ar < lat) return toLatinDigits(n.replace(/\s+/g, ' ').trim());
+    /* القطع نصها منطقي وترتيبها بس هو اللي بصري: نقلب ترتيب القطع */
+    var keep = [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i], t = strip(p.s);
+      if (!t) continue;
+      if (/^\s+$/.test(t)) {
+        /* مسافة جوّه الكلمة: القطعة اللي بعدها لازقة فيها فعلاً */
+        var nxt = parts[i + 1];
+        var prv = keep[keep.length - 1];
+        if (nxt && prv && p.w !== undefined && p.w < 0.6) continue;
+        if (nxt && prv && /[\u0621-\u064A]\s*$/.test(prv.s) && /^\s*[\u0621-\u064A]/.test(strip(nxt.s)) && p.w !== undefined && p.w < 1.2) continue;
+      }
+      keep.push(p);
+    }
+    /* القطع نصها منطقي وترتيبها بس هو اللي بصري: نقلب ترتيب القطع وبس */
+    var back = keep.slice().reverse().map(function (q) { return norm(q.s); }).join('');
+    return toLatinDigits(back).replace(/\s+/g, ' ').trim();
+  }
+  return { fixLine: fixLine, fixRow: fixRow, score2: score2, hasArabic: hasArabic, strip: strip, norm: norm, unvisual: unvisual, debugRaw: false };
+})();
+
 /* أمنية — text engine.
    كل حاجة الموديولات بتوريها بتتحسب من النص اللي هو بيرفعه.
    مفيش أي محتوى دراسة جوه التطبيق. */
@@ -685,7 +776,8 @@ window.OMT = (function () {
     'which who whom whose what when where how why not no than then there their they them he she his her you your we our ' +
     'can could may might must should would will shall do does did done have has had also such very more most less least ' +
     'other another each both few many much some any all into over under about between during after before while because ' +
-    'if so but one two three first second same both only just like').split(' ');
+    'if so but one two three first second same both only just like').split(' ')
+    .concat(('من في على إلى الى عن مع هذا هذه ذلك تلك التي الذي هو هي هما كان كانت يكون تكون أن ان لا ما ثم أو او كل بين بعد قبل عند حتى قد لم لن هناك كما لكن حيث ولا وهو وهي أيضا كذلك عندما بينما خلال حول دون سوى غير').split(' '));
 
   function isStop(w) { return STOP.indexOf(String(w || '').toLowerCase()) >= 0; }
 
@@ -717,7 +809,8 @@ window.OMT = (function () {
   function sentences(text) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return [];
-    t = t.replace(/([.!?])\s+(?=[A-Z0-9"'(\[])/g, '$1\n');
+    /* العربي مفيش فيه حروف كابيتال، فالفصل بيحصل على علامة الوقف نفسها */
+    t = t.replace(/([.!?؟])\s+(?=[A-Z0-9"'(\[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF])/g, '$1\n');
     return t.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 2; });
   }
   /* a heading that the next line repeats is not a sentence of its own */
@@ -742,6 +835,48 @@ window.OMT = (function () {
     return out;
   }
   function words(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+  var ARL = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  function isArabic(t) { return ARL.test(String(t || '')); }
+  function arOnly(t) { return String(t || '').replace(/[^\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF\s]/g, '').trim(); }
+  var ARDEF = /(?:^|\s)(هو|هي|هما|يعرف بأنه|تعرف بأنها|يسمى|تسمى|يُسمى|تُسمى|يطلق عليه|تطلق عليها|عبارة عن|يعني|تنقسم إلى|تتكون من|يتكون من|تحدث عندما|يحدث عندما|تحدث نتيجة|يحدث نتيجة)(?:\s|$)/;
+  var ARCALLED = /(?:يسمى|تسمى|يُسمى|تُسمى|يطلق عليه|تطلق عليها)\s+([\u0600-\u06FF][\u0600-\u06FF\s]{2,40}?)(?:\s|$|[،.:])/;
+  var ARCOLON = /^\s*([\u0600-\u06FF][\u0600-\u06FF\s]{2,40}?)\s*[:：]\s*(\S[\s\S]{3,})$/;
+  function extractArabic(sent) {
+    var out = [], seen = {};
+    function push(t, def) {
+      t = String(t || '').replace(/\s+/g, ' ').replace(/^[\s،.:؛"'«»]+|[\s،.:؛"'«»]+$/g, '').trim();
+      if (t.length < 3 || t.length > 44) return;
+      if (isStop(t)) return;
+      if (seen[t]) return;
+      seen[t] = 1;
+      out.push({ t: t, def: def || null });
+    }
+    var m = sent.match(ARDEF);
+    if (m) {
+      var before = sent.slice(0, m.index).trim();
+      var w = before.split(/\s+/);
+      for (var k = Math.min(3, w.length); k >= 1; k--) {
+        var cand = w.slice(w.length - k).join(' ');
+        var head2 = w[w.length - k] || '';
+        if (arOnly(head2).length < 2) continue;
+        if (isStop(head2)) continue;
+        push(cand, sent);
+        break;
+      }
+    }
+    var cm = sent.match(ARCALLED);
+    if (cm) push(cm[1], sent);
+    var col = sent.match(ARCOLON);
+    if (col) push(col[1], sent);
+    var q, re = /[«"“]([^«»"”]{3,44})[»"”]/g;
+    while ((q = re.exec(sent))) push(q[1], sent);
+    if (!out.length) {
+      var ws = sent.split(/\s+/).filter(function (x) { return !isStop(x) && arOnly(x).length > 2; });
+      if (ws.length >= 2) push(ws.slice(0, 2).join(' '), null);
+      else if (ws.length === 1) push(ws[0], null);
+    }
+    return out;
+  }
 
   /* ---- is this actually words, or a token / a scan with no text layer? ---- */
   /* arabic arrives in presentation forms from some PDFs, plus bidi control marks */
@@ -846,6 +981,8 @@ window.OMT = (function () {
 
   /* every term candidate in one sentence, with the sentence that carries it */
   function extractTerms(sent, caps) {
+    var ar = isArabic(sent) ? extractArabic(sent) : [];
+    if (ar.length && !/[A-Za-z]{3,}/.test(sent)) return ar;
     var out = [], seen = {};
     function push(t, def) {
       var c = clean(t);
@@ -894,7 +1031,7 @@ window.OMT = (function () {
       var sj = subjectOf(sent);
       if (sj) push(sj, null);
     }
-    return out;
+    return ar.concat(out);
   }
   function termsIn(sent) { return extractTerms(sent).map(function (x) { return x.t; }); }
 
@@ -916,6 +1053,18 @@ window.OMT = (function () {
 
   /* the longest run of two content words in a sentence: the fallback unit */
   function keyPhrase(s) {
+    if (isArabic(s) && !/[A-Za-z]{4,}/.test(s)) {
+      var aw = String(s).split(/\s+/).map(function (x) { return arOnly(x); }).filter(Boolean);
+      var best = '', bestLen = 0;
+      for (var q = 0; q < aw.length - 1; q++) {
+        var a1 = aw[q], b1 = aw[q + 1];
+        if (a1.length < 3 || b1.length < 3) continue;
+        if (isStop(a1) || isStop(b1)) continue;
+        var pr2 = a1 + ' ' + b1;
+        if (pr2.length > bestLen) { best = pr2; bestLen = pr2.length; }
+      }
+      return best;
+    }
     var w = words(String(s || '').replace(/[^A-Za-z0-9\s\-]/g, ' '));
     var best = '', bestLen = 0;
     for (var i = 0; i < w.length - 1; i++) {
@@ -950,6 +1099,16 @@ window.OMT = (function () {
     var caps = capVocab();
     allSentences().forEach(function (o) {
       extractTerms(o.s, caps).forEach(function (x) { add(x.t, o.page, x.def, x.def ? 5 : (caps[x.t.toLowerCase()] ? 3 : 1), o.s); });
+      /* arabic phrases that repeat across the book */
+      if (isArabic(o.s)) {
+        var aw2 = o.s.split(/\s+/);
+        for (var q3 = 0; q3 < aw2.length - 1; q3++) {
+          var x1 = arOnly(aw2[q3]), x2 = arOnly(aw2[q3 + 1]);
+          if (x1.length < 3 || x2.length < 3) continue;
+          if (isStop(x1) || isStop(x2)) continue;
+          add(x1 + ' ' + x2, o.page, null, 1, o.s);
+        }
+      }
       /* noun phrases that repeat across the book */
       var ph = o.s.match(/\b[A-Za-z][A-Za-z\-]+(?:\s+[a-z][A-Za-z\-]+)?\b/g) || [];
       ph.forEach(function (p) {
@@ -1702,15 +1861,19 @@ window.OMP = (function () {
     var items = (tc.items || []).filter(function (i) { return i && i.str !== undefined && i.str !== ''; });
     var rows = [];
     items.forEach(function (it) {
-      var y = Math.round((it.transform ? it.transform[5] : 0) / 3) * 3;
+      var y = it.transform ? it.transform[5] : 0;
       var row = null;
-      for (var i = 0; i < rows.length; i++) if (rows[i].y === y) { row = rows[i]; break; }
+      /* سطر واحد ممكن يبقى فيه حروف بفرق بسيط في الارتفاع (تشكيل)، فالتسامح هنا مهم */
+      for (var i = 0; i < rows.length; i++) if (Math.abs(rows[i].y - y) <= 2.6) { row = rows[i]; break; }
       if (!row) { row = { y: y, parts: [] }; rows.push(row); }
-      row.parts.push({ x: it.transform ? it.transform[4] : 0, s: it.str });
+      row.parts.push({ x: it.transform ? it.transform[4] : 0, s: it.str, w: it.width || 0 });
     });
     rows.sort(function (a, b) { return b.y - a.y; });
+    var OM = window.OMAR;
+    var useFix = !!(OM && !OM.debugRaw);
     return rows.map(function (r) {
       r.parts.sort(function (a, b) { return a.x - b.x; });
+      if (useFix && OM.fixRow) return OM.fixRow(r.parts);
       return r.parts.map(function (p) { return p.s; }).join('').replace(/\s+/g, ' ').trim();
     }).filter(function (l) { return l.length > 0; });
   }
@@ -1767,6 +1930,16 @@ window.OMP = (function () {
     });
   }
 
+  function rawItems(n) {
+    return ensureOpen().then(function (doc) {
+      return doc.getPage(n).then(function (p) { return p.getTextContent(); });
+    }).then(function (tc) {
+      return (tc.items || []).map(function (i) {
+        return { s: i.str, x: Math.round((i.transform ? i.transform[4] : 0) * 10) / 10, y: Math.round((i.transform ? i.transform[5] : 0) * 10) / 10, w: Math.round((i.width || 0) * 10) / 10 };
+      });
+    });
+  }
+
   function pageText(n) {
     return pageTexts([n]).then(function (r) { return r[0]; });
   }
@@ -1803,6 +1976,7 @@ window.OMP = (function () {
   }
 
   return {
+    rawItems: rawItems,
     inspect: inspect,
     pageTexts: pageTexts,
     pageText: pageText,
@@ -1872,7 +2046,14 @@ window.OMUI = (function () {
   }
 
   /* numbers and ranges must read left to right inside arabic text */
-  function ltr(x) { return '<span class="om-ltr">' + x + '</span>'; }
+  /* نص الدراسة الإنجليزي بيتعرض ltr، والعربي بيتعرض rtl في نفس المكان */
+  function ltr(x) {
+    var s = String(x == null ? '' : x);
+    if (/[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s)) {
+      return '<span class="om-ltr om-ar" dir="rtl">' + s + '</span>';
+    }
+    return '<span class="om-ltr">' + s + '</span>';
+  }
   function pgs(a, b) { return ltr(S.ar(a) + '–' + S.ar(b)); }
   function clockA(m) { return ltr(esc(S.fmtClock(m))); }
   function daysWord(n) { return n === 1 ? 'يوم' : (n === 2 ? 'يومين' : S.ar(n) + ' أيام'); }

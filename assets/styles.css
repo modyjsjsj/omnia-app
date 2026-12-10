@@ -1349,3 +1349,7 @@ label.om-sheet-row { cursor: pointer; }
   box-shadow: 0 12px 30px rgba(0, 0, 0, .45); text-align: right;
 }
 .om-toast--err { border-color: rgba(231, 112, 103, .45); color: #FFD9D5; }
+
+/* ---------- نص عربي جوه شاشة عربية ---------- */
+.om-ar { direction: rtl; text-align: right; unicode-bidi: isolate; font-size: 14.5px; line-height: 1.95; }
+.om-q-opt .om-ar, .om-res .om-ar { font-size: 13.5px; line-height: 1.8; }
