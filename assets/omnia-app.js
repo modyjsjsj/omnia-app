@@ -1,4 +1,4 @@
-window.__OMNIA_VER='31';
+window.__OMNIA_VER='32';
 /* أمنية — no study content ships with the app.
    كل صفحة، كل سؤال، كل كارت بيتحسب من النص اللي محمد بيرفعه بنفسه. */
 window.OM = {
@@ -3921,20 +3921,23 @@ window.OMEXP_PROMPT = (function () {
     if (!s) return U.home();
 
     var isBreak = t.mode === 'break';
-    var remain = t.paused ? t.remain : Math.max(0, Math.round((t.endAt - Date.now()) / 1000));
+    var remain = t.paused ? Math.round((t.remain || 0) / 1000) : Math.max(0, Math.round((t.endAt - Date.now()) / 1000));
     var total = t.len * 60;
     var pct = Math.max(0, Math.min(100, ((total - remain) / total) * 100));
 
     var h = '<div class="om-scroll"><div class="om-inner">';
-    h += topbar(isBreak ? 'وقت راحة' : 'جلسة تركيز', plan.title);
+    var rngT = '\u2066' + S.ar(s.from) + '–' + S.ar(s.to) + '\u2069';
+    var sessTitle = 'جلسة ' + S.ar(s.i) + ': ص ' + rngT;
+    h += topbar(isBreak ? 'مؤقت الراحة' : sessTitle, isBreak ? plan.title : ('ص ' + rngT));
     h += '<div class="om-timer">';
-    h += '<div class="om-timer-k">' + (isBreak ? 'راحة' : 'جلسة ' + S.ar(s.i)) + '</div>';
-    h += '<div class="om-timer-t">' + (s.review ? 'مراجعة نهائية • كل الصفحات' : 'صفحات ' + U.pgs(s.from, s.to)) + '</div>';
-    h += '<div class="om-timer-s">' + (isBreak ? 'قوم اتمدد شوية، الجلسة اللي بعدها مستنياك' : 'من ' + U.ltr(esc(S.fmtClockLatn(s.start))) + ' لـ ' + U.ltr(esc(S.fmtClockLatn(s.end)))) + '</div>';
+    if (isBreak) h += '<div class="om-timer-k">مؤقت الراحة</div>';
+    h += '<div class="om-timer-t">' + (isBreak ? 'أنت تبني شيئاً رائعاً 🏆' : 'ابق مركزاً، أنت تكاد تصل!') + '</div>';
+    h += '<div class="om-timer-s">' + (isBreak ? 'مؤقت الراحة' : 'من ' + U.ltr(esc(S.fmtClockLatn(s.start))) + ' لـ ' + U.ltr(esc(S.fmtClockLatn(s.end)))) + '</div>';
 
     h += '<div class="om-timer-ring">' + ring(pct, 258, 12, isBreak ? 'var(--green)' : 'var(--gold)') +
       '<div class="om-timer-c"><div class="om-timer-num" id="om-clock">' + clock(remain) + '</div>' +
-      '<div class="om-timer-lbl">' + (t.paused ? 'متوقف مؤقتًا' : (isBreak ? 'باقي من الراحة' : 'باقي في الجلسة')) + '</div></div></div>';
+      '<div class="om-timer-lbl">' + (t.paused ? 'معلق' : (isBreak ? 'مؤقت الراحة' : 'شغال')) + '</div></div></div>' +
+      '<div class="om-timer-pct">' + U.ltr(S.ar(Math.round(pct)) + '%') + '</div>';
 
     h += '</div>';
 
@@ -3953,10 +3956,10 @@ window.OMEXP_PROMPT = (function () {
     h += '</div></div>';
     h += '<div class="om-bar">';
     if (!isBreak) {
-      h += '<button class="om-btn om-btn--ghost om-btn--flat" data-a="timer-pause">' + ic(t.paused ? 'play' : 'pause') + (t.paused ? 'كمّل' : 'وقف') + '</button>';
+      h += '<button class="om-btn om-btn--ghost om-btn--flat" data-a="timer-pause">' + ic(t.paused ? 'play' : 'pause') + (t.paused ? 'ابدأ المذاكرة' : 'وقف مؤقت') + '</button>';
       h += '<button class="om-btn" data-a="timer-done">' + ic('check') + 'خلصت الجلسة</button>';
     } else {
-      h += '<button class="om-btn om-btn--ghost om-btn--flat" data-a="timer-skip">تخطي</button>';
+      h += '<button class="om-btn om-btn--ghost om-btn--flat" data-a="timer-skip">تخطي الراحة</button>';
       h += '<button class="om-btn" data-a="timer-next">' + ic('play') + 'الجلسة اللي بعدها</button>';
     }
     h += '</div>';
@@ -5669,10 +5672,11 @@ window.OMEXP_PROMPT = (function () {
     var s = sessionOf(S.state.session ? S.state.session.i : 0);
     var h = '';
     h += '<div class="om-scroll"><div class="om-inner om-less">';
-    h += headPill(1, 'جلسة ' + S.ar(s.i), '');
-    h += '<div class="om-chips" style="margin:2px 0 18px"><span class="om-chip-p on">Pages ' + ltr(S.ar(s.from) + '-' + S.ar(s.to)) + '</span>' +
-      '<span class="om-chip-p">' + S.ar(s.len) + ' دقيقة</span></div>';
-    h += '<p class="om-sess-quote">' + esc(QUOTES[(Math.max(1, s.i) - 1) % QUOTES.length]) + '</p>';
+    var rngS = '\u2066' + S.ar(s.from) + '–' + S.ar(s.to) + '\u2069';
+    h += headPill(1, 'جلسة ' + S.ar(s.i) + ': ص ' + rngS, 'ص ' + rngS);
+    h += '<div class="om-chips" style="margin:2px 0 18px"><span class="om-chip-p">معلق</span>' +
+      '<span class="om-chip-p on">' + S.ar(s.len) + ' دقيقة</span></div>';
+    h += '<p class="om-sess-quote">ابق مركزاً، أنت تكاد تصل!</p>';
     h += '<button class="om-startbig" data-a="session-go">' +
       '<span class="om-startbig-i">' + U.icf('play') + '</span>' +
       '<b>ابدأ المذاكرة</b>' +
@@ -7213,6 +7217,7 @@ window.OMEXP_PROMPT = (function () {
       '<div><b>' + esc(META[w.step - 1].t) + '</b><span>' + esc(META[w.step - 1].s) + '</span></div></div>';
     h += stepBody(w);
     h += '<div class="om-gap-l"></div></div></div>';
+    h += pickers();
     h += '<div class="om-bar">';
     if (w.step < STEPS) {
       h += '<button class="om-btn" data-a="wiz-next"' + (canNext(w) ? '' : ' disabled') + '>التالي</button>';
@@ -7222,6 +7227,33 @@ window.OMEXP_PROMPT = (function () {
     if (w.step > 1) h += '<button class="om-btn om-btn--ghost" data-a="wiz-back">رجوع</button>';
     h += '</div>';
     return h;
+  }
+
+  function pickers() {
+    var ui = S.state.ui;
+    var d = T.doc();
+    var nm = d ? String(d.name || '').replace(/\.pdf$/i, '') : '';
+    var subj = nm || 'لسه مفيش مادة';
+    if (ui.planPick === 'subject') {
+      return '<div class="om-pl-sheet"><div class="om-pl-sheet-c om-pl-sheet-c--list">' +
+        '<div class="om-pl-sheet-h"><b>اختر المادة والكتاب</b><button class="om-pl-ib" data-a="pick-close" aria-label="إغلاق">' + ic('close') + '</button></div>' +
+        '<div class="om-pl-lbl">اختر مادة</div>' +
+        '<button class="om-pl-pickrow" data-a="pick-subject"><span class="om-pl-pick-i">' + ic('book') + '</span>' +
+        '<b dir="auto">' + esc(subj) + '</b><span class="om-pl-pick-c">' + ic('chev') + '</span></button>' +
+        (d ? '' : '<div class="om-pl-note">ارفع كتابك الأول من موادي، وبعدها اختاره هنا.</div>') +
+        '</div></div>';
+    }
+    if (ui.planPick === 'book') {
+      return '<div class="om-pl-sheet"><div class="om-pl-sheet-c om-pl-sheet-c--list">' +
+        '<div class="om-pl-sheet-h"><b>اختر كتابًا</b><button class="om-pl-ib" data-a="pick-close" aria-label="إغلاق">' + ic('close') + '</button></div>' +
+        '<button class="om-pl-pickrow' + (d ? '' : ' is-off') + '" data-a="pick-book">' +
+        '<span class="om-pl-pick-i">' + ic('book') + '</span>' +
+        '<span class="om-pl-pick-t"><b dir="auto">' + esc(subj) + '</b>' +
+        '<span>' + (d ? 'جاهز · ' + ltr(S.ar(T.pageCount()) + ' صفحة') : 'لسه مفيش كتاب') + '</span></span>' +
+        '<span class="om-pl-pick-c">' + ic('chev') + '</span></button>' +
+        '</div></div>';
+    }
+    return '';
   }
 
   function canNext(w) {
@@ -7480,6 +7512,13 @@ window.OMEXP_PROMPT = (function () {
     h += tasksBlock();
     h += '<div class="om-gap-l"></div></div></div>';
     h += sheet(S.state.ui.planSheet === 'approved' ? 'approved' : '');
+    if (S.state.ui.afterBreak) {
+      h += '<div class="om-pl-sheet"><div class="om-pl-sheet-c">' +
+        '<div class="om-pl-sheet-i">' + ic('check') + '</div>' +
+        '<b>اكتملت مرحلة المذاكرة!</b>' +
+        '<p>أنت تبني شيئاً رائعاً 🏆</p>' +
+        '<button class="om-btn" data-a="after-break-done">إكمال الجلسة</button></div></div>';
+    }
     return h;
   }
 
@@ -7498,7 +7537,13 @@ window.OMEXP_PROMPT = (function () {
         w.step = Math.max(1, w.step - 1);
         S.save(); rr(); return true;
       case 'wiz-book':
-        go('subjects'); return true;
+        S.state.ui.planPick = 'subject'; S.save(); rr(); return true;
+      case 'pick-subject':
+        S.state.ui.planPick = 'book'; S.save(); rr(); return true;
+      case 'pick-book':
+        S.state.ui.planPick = ''; S.save(); rr(); return true;
+      case 'pick-close':
+        S.state.ui.planPick = ''; S.save(); rr(); return true;
       case 'pl-mode':
         w.pageMode = v === 'all' ? 'all' : 'unlearned';
         w.unlearned = w.pageMode === 'unlearned';
@@ -7553,6 +7598,15 @@ window.OMEXP_PROMPT = (function () {
         var pn = S.state.plan;
         var nx = pn ? S.nextSession(pn) : null;
         if (nx) { S.state.session = { i: nx.i }; S.save(); go('session'); }
+        return true;
+      }
+      case 'after-break-done': {
+        S.state.ui.afterBreak = 0;
+        var pa = S.state.plan;
+        var nxa = pa ? S.nextSession(pa) : null;
+        S.save();
+        if (nxa) { S.state.session = { i: nxa.i }; S.save(); go('session'); }
+        else rr();
         return true;
       }
       case 'sheet-close':
@@ -7962,6 +8016,7 @@ window.OMEXP_PROMPT = (function () {
       go('plan');
     } else {
       S.state.timer = null;
+      S.state.ui.afterBreak = 1;
       S.save();
       go('plan');
     }
@@ -8221,6 +8276,7 @@ window.OMEXP_PROMPT = (function () {
         return;
       case 'timer-skip':
         S.state.timer = null;
+        S.state.ui.afterBreak = 1;
         S.save();
         go('plan');
         return;
