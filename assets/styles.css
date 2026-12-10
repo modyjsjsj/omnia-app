@@ -53,6 +53,7 @@
 
 .om-scroll {
     flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
@@ -2411,8 +2412,8 @@ label.om-sheet-row { cursor: pointer; }
     --line: rgba(30, 25, 15, 0.10);
     --line-2: rgba(30, 25, 15, 0.18);
     --ink: #1E1B16;
-    --ink-2: #4A463E;
-    --muted: #8A8377;
+    --ink-2: #3A362E;
+    --muted: #6C655A;
     --gold: #C89B2A;
     --gold-2: #A9801A;
     --gold-deep: #B4871D;
@@ -2492,3 +2493,66 @@ label.om-sheet-row { cursor: pointer; }
 .om-app.is-light .om-sess-quote { color: var(--ink-2); }
 .om-app.is-light .om-subj-bar,
 .om-app.is-light .om-cont-b { background: rgba(30, 25, 15, 0.10); }
+/* ===== مسح النصوص الفاتحة اللي كانت متظبطة على الداكن ===== */
+.om-app.is-light .om-greet p { color: rgba(30, 25, 15, 0.62); }
+.om-app.is-light .om-note { color: rgba(30, 25, 15, 0.72); }
+.om-app.is-light .om-sum-l { color: var(--muted); }
+.om-app.is-light .om-stepblk--done .om-step-t h2 { color: var(--ink-2); }
+.om-app.is-light .om-det > summary { color: var(--muted); }
+.om-app.is-light .om-less-ar--wait,
+.om-app.is-light .om-less-ar--wait span { color: rgba(30, 25, 15, 0.55); }
+.om-app.is-light .om-term i { color: var(--muted); }
+.om-app.is-light .om-run-m span { color: var(--muted); }
+.om-app.is-light .om-run-d { color: var(--ink-2); background: rgba(30, 25, 15, 0.05); border-color: var(--line); }
+.om-app.is-light .om-statusrow span { color: var(--ink-2); }
+.om-app.is-light .om-srcrow { color: var(--muted); }
+.om-app.is-light .om-zoom-v { color: var(--ink-2); }
+.om-app.is-light .om-rd-zoom span { color: var(--ink-2); }
+.om-app.is-light .om-rd-zoom button { color: var(--ink); background: rgba(30, 25, 15, 0.06); }
+.om-app.is-light .om-less-b { border-color: var(--line); }
+.om-app.is-light .om-statusrow--ok b { color: var(--green); }
+/* ===== نصوص الأكسنت: درجة أغمق للقراية على الورق ===== */
+.om-app.is-light { --gold-text: #7A5C10; }
+.om-app.is-light .om-pg-stat b,
+.om-app.is-light .om-pg-three b,
+.om-app.is-light .om-pf-stats b,
+.om-app.is-light .om-pg-hero-t span,
+.om-app.is-light .om-pg-goal-v b,
+.om-app.is-light .om-cont-k,
+.om-app.is-light .om-pl-mini,
+.om-app.is-light .om-set-link,
+.om-app.is-light .om-pf-badge,
+.om-app.is-light .om-set-chip.is-on,
+.om-app.is-light .om-pl-chip.is-on,
+.om-app.is-light .om-pl-opt.is-on b,
+.om-app.is-light .om-pg-subj-p b,
+.om-app.is-light .om-pl-day-h span,
+.om-app.is-light .om-pl-sess-t span,
+.om-app.is-light .om-nt-bar b,
+.om-app.is-light .om-ex-d b,
+.om-app.is-light .om-ex-d span,
+.om-app.is-light .om-pl-card2-m,
+.om-app.is-light .om-pg-bar-l { color: var(--gold-text); }
+.om-app.is-light .om-pl-badge,
+.om-app.is-light .om-pl-sheet-i,
+.om-app.is-light .om-pg-stat-i { color: var(--gold-text); }
+.om-app.is-light .om-pl-stats b,
+.om-app.is-light .om-pg-hero-t b,
+.om-app.is-light .om-pl-sess-t b,
+.om-app.is-light .om-wk-n b,
+.om-app.is-light .om-wk-hero-v,
+.om-app.is-light .om-pg-ring { color: var(--gold-text); }
+.om-app.is-light .om-cont-k,
+.om-app.is-light .om-cont-p,
+.om-app.is-light .om-subj-p,
+.om-app.is-light .om-studied-p { color: var(--gold-text); }
+.om-app.is-light .om-sugg-b,
+.om-app.is-light .om-chip,
+.om-app.is-light .om-chip-p,
+.om-app.is-light .om-mini { background: #fff; border-color: var(--line-2); color: var(--ink-2); }
+.om-app.is-light .om-chip-p.on,
+.om-app.is-light .om-mini--on { background: var(--gold-soft); color: var(--gold-text); }
+/* شريط الأسئلة المقترحة يفضل كامل فوق خانة السؤال */
+
+/* ask-bar chip row: keep its natural height (34px chips), do not shrink */
+.om-app .om-sugg { flex: 0 0 auto; }
