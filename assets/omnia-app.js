@@ -44,7 +44,7 @@ window.OMS = (function () {
       answers: {},
       learned: {},
       scores: [],
-      ai: { key: '', log: [] },
+      ai: { key: '', log: [], model: '', models: [] },
       ui: { wall: 'default', wallSrc: '', page: null, paste: '', busy: '', pdfErr: '' },
       timer: null
     };
@@ -454,6 +454,95 @@ window.OMS = (function () {
     'في آخر الإجابة ضيف سطر لوحده بالشكل ده بالظبط: الصفحة: 7'
   ].join(' ');
 
+  var API = 'https://generativelanguage.googleapis.com/v1beta';
+
+  /* Google retires model names; these are tried in order after whatever the key itself offers.
+     The first entry is the name the API returned when it retired the old one. */
+  var MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-2.5-flash',
+    'gemini-flash-latest'
+  ];
+
+  function modelProblem(status, msg) {
+    var m = String(msg || '');
+    if (status === 404) return true;
+    return /no longer available|not found|not supported|unsupported|does not exist|is not available|decommissioned|retired|unknown model/i.test(m);
+  }
+
+  /* what this key can actually call, newest flash first */
+  function rankModel(name) {
+    var i = MODELS.indexOf(name);
+    if (i >= 0) return i;
+    return 100;
+  }
+
+  function listModels(key) {
+    return fetch(API + '/models?pageSize=200&key=' + encodeURIComponent(key))
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) return [];
+        var out = [];
+        ((res.j && res.j.models) || []).forEach(function (m) {
+          var name = String(m.name || '').replace(/^models\//, '');
+          if (!name) return;
+          var methods = m.supportedGenerationMethods || [];
+          if (methods.indexOf('generateContent') < 0) return;
+          if (!/flash/i.test(name)) return;
+          if (/thinking|image|tts|live|audio|embedding|aqa|pro/i.test(name)) return;
+          out.push(name);
+        });
+        return out;
+      })['catch'](function () { return []; });
+  }
+
+  function modelQueue() {
+    var q = [];
+    function add(n) { if (n && q.indexOf(n) < 0) q.push(n); }
+    add(state.ai.model);
+    (state.ai.models || []).forEach(add);
+    MODELS.forEach(add);
+    return q;
+  }
+
+  function callModel(name, key, body) {
+    return fetch(API + '/models/' + encodeURIComponent(name) + ':generateContent?key=' + encodeURIComponent(key), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+    }).then(function (res) {
+      if (!res.ok) {
+        var msg = (res.j && res.j.error && res.j.error.message) || ('HTTP ' + res.status);
+        var e = new Error(msg);
+        e.modelGone = modelProblem(res.status, msg);
+        throw e;
+      }
+      var cand = (res.j && res.j.candidates && res.j.candidates[0]) || null;
+      var parts = (cand && cand.content && cand.content.parts) || [];
+      var text = parts.map(function (p) { return p.text || ''; }).join('').trim();
+      if (!text) throw new Error('empty');
+      return text;
+    });
+  }
+
+  function tryQueue(queue, key, body) {
+    if (!queue.length) return Promise.reject(new Error('nomodel'));
+    var name = queue[0], rest = queue.slice(1);
+    return callModel(name, key, body).then(function (text) {
+      state.ai.model = name;
+      try { save(); } catch (e) {}
+      return text;
+    })['catch'](function (e) {
+      if (e && e.modelGone) return tryQueue(rest, key, body);
+      throw e;
+    });
+  }
+
   function askGemini(prompt, pages) {
     var key = state.ai.key;
     if (!key) return Promise.reject(new Error('nokey'));
@@ -465,22 +554,20 @@ window.OMS = (function () {
       }],
       generationConfig: { temperature: 0.4, maxOutputTokens: 900 }
     };
-    return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().then(function (j) {
-        if (!r.ok) {
-          var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-          throw new Error(msg);
-        }
-        var cand = (j.candidates && j.candidates[0]) || null;
-        var parts = cand && cand.content && cand.content.parts || [];
-        var text = parts.map(function (p) { return p.text || ''; }).join('').trim();
-        if (!text) throw new Error('empty');
-        return text;
-      });
+    /* first use, or every known name failed: ask the key what it can call, then walk the list */
+    return listModels(key).then(function (names) {
+      if (names.length) {
+        state.ai.models = names;
+        if (names.indexOf(state.ai.model) < 0) state.ai.model = names[0];
+      }
+      return tryQueue(modelQueue(), key, body);
+    })['catch'](function (e) {
+      if (e && e.message === 'nomodel') {
+        var err = new Error('nomodel');
+        err.friendly = 'موديل Gemini اللي التطبيق بيستخدمه مش متاح لحسابك دلوقتي. حدّث الصفحة وجرّب تاني، ولو لسه بيحصل اعمل مفتاح جديد من aistudio.google.com/apikey.';
+        throw err;
+      }
+      throw e;
     });
   }
 
@@ -3275,6 +3362,7 @@ window.OMUI = (function () {
       var msg = e && e.message ? e.message : 'حصلت مشكلة';
       if (msg === 'nokey') msg = 'محتاج مفتاح Gemini الأول.';
       else if (msg === 'empty') msg = 'مفيش إجابة رجعت. جرب تاني.';
+      else if (msg === 'nomodel') msg = (e && e.friendly) || 'موديل Gemini مش متاح لحسابك دلوقتي. جرّب تحديث الصفحة.';
       onErr(msg);
     });
   }
@@ -3350,7 +3438,8 @@ window.OMUI = (function () {
       var msg = e && e.message ? e.message : 'حصلت مشكلة';
       if (msg === 'nokey') msg = 'محتاج مفتاح Gemini الأول.';
       else if (msg === 'empty') msg = 'مفيش إجابة رجعت. جرب تسأل بطريقة تانية.';
-      else if (/API key|permission|403|400/i.test(msg)) msg = 'المفتاح مش شغال: ' + msg;
+      else if (msg === 'nomodel') msg = (e && e.friendly) || 'موديل Gemini مش متاح لحسابك دلوقتي. جرّب تحديث الصفحة.';
+      else if (/API key|permission|403|400/i.test(msg)) msg = 'المفتاح مش شغال. اتأكد إنه متسجل صح من الإعدادات.';
       aiPush({ role: 'err', text: msg });
       render();
     });
